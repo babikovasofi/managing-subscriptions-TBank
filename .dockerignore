@@ -3,3 +3,8 @@ web/.next
 __pycache__
 *.pyc
 .git
+web
+.env
+data/output/*
+!data/output/.gitkeep
+ml/models/saved/*.pkl
