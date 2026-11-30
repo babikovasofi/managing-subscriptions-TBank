@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Подготовка подписок: без обучения на каждом экране",
+    "locale": "ru",
+    "output": "preparation.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/babikovasofi/managing-subscriptions-TBank",
+      "revision": "c434d9d2faad87b7634c8d1a25ad33677848a8f7"
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "cols": 3,
+    "origin": [
+      40,
+      40
+    ],
+    "cellW": 170,
+    "cellH": 64,
+    "gapX": 100,
+    "gapY": 95
+  },
+  "components": [
+    {
+      "id": "gen",
+      "type": "backend",
+      "label": "Генератор",
+      "row": 0,
+      "col": 0,
+      "sources": [
+        {
+          "path": "data/generator/generate.py",
+          "line": 222,
+          "end_line": 288
+        }
+      ]
+    },
+    {
+      "id": "csv",
+      "type": "database",
+      "label": "Операции и ответы",
+      "row": 0,
+      "col": 1,
+      "sources": [
+        {
+          "path": "data/generator/generate.py",
+          "line": 269,
+          "end_line": 288
+        }
+      ]
+    },
+    {
+      "id": "train",
+      "type": "backend",
+      "label": "Обучение",
+      "row": 0,
+      "col": 2,
+      "sources": [
+        {
+          "path": "ml/models/train.py",
+          "line": 40,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "model",
+      "type": "database",
+      "label": "Готовая модель",
+      "row": 1,
+      "col": 2,
+      "sources": [
+        {
+          "path": "ml/models/train.py",
+          "line": 80,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "calc",
+      "type": "backend",
+      "label": "Расчёт подписок",
+      "row": 1,
+      "col": 1,
+      "sources": [
+        {
+          "path": "ml/pipeline/run.py",
+          "line": 174,
+          "end_line": 186
+        },
+        {
+          "path": "api/init_db.py",
+          "line": 40,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "SQLite: находки",
+      "row": 1,
+      "col": 0,
+      "sources": [
+        {
+          "path": "api/db/models.py",
+          "line": 11,
+          "end_line": 28
+        },
+        {
+          "path": "api/init_db.py",
+          "line": 45,
+          "end_line": 77
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "gen-csv",
+      "from": "gen",
+      "to": "csv",
+      "label": "запись"
+    },
+    {
+      "id": "csv-train",
+      "from": "csv",
+      "to": "train",
+      "label": "с ответами"
+    },
+    {
+      "id": "train-model",
+      "from": "train",
+      "to": "model",
+      "label": "сохранение"
+    },
+    {
+      "id": "model-calc",
+      "from": "model",
+      "to": "calc",
+      "label": "загрузка"
+    },
+    {
+      "id": "csv-calc",
+      "from": "csv",
+      "to": "calc",
+      "label": "операции"
+    },
+    {
+      "id": "calc-db",
+      "from": "calc",
+      "to": "db",
+      "label": "запись кэша"
+    }
+  ]
+}
