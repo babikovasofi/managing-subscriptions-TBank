@@ -1,14 +1,28 @@
+import type { SubscriptionStatus } from "@/lib/types";
+
 const MONTHS_LONG = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const MONTHS_SHORT = ["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
 
 export function formatRub(amount: number): string {
-  return `${Math.round(amount).toLocaleString("ru-RU")} ₽`;
+  const fractional = !Number.isInteger(amount);
+  return `${amount.toLocaleString("ru-RU", { minimumFractionDigits: fractional ? 2 : 0, maximumFractionDigits: 2 })} ₽`;
+}
+
+const DAYS_PER_MONTH = 30.44;
+
+export function unroundedMonthlyAmount(amount: number, periodDays: number): number {
+  return amount * (DAYS_PER_MONTH / Math.max(periodDays, 1));
 }
 
 export function daysUntil(targetDate: string, fromDate: string): number {
   const from = new Date(fromDate + "T00:00:00");
   const to = new Date(targetDate + "T00:00:00");
   return Math.round((to.getTime() - from.getTime()) / 86_400_000);
+}
+
+export function isCurrentTrial(status: SubscriptionStatus, nextDate: string, today: string): boolean {
+  const days = daysUntil(nextDate, today);
+  return status === "trial_ending" && days >= 0 && days <= 7;
 }
 
 export function formatDateRu(isoDate: string): string {
@@ -22,7 +36,8 @@ export function shortMonthFromYYYYMM(yyyymm: string): string {
 }
 
 export function daysLabel(days: number): string {
-  if (days <= 0) return "сегодня";
+  if (days < 0) return "дата прошла";
+  if (days === 0) return "сегодня";
   if (days === 1) return "через 1 день";
   if (days >= 2 && days <= 4) return `через ${days} дня`;
   return `через ${days} дней`;

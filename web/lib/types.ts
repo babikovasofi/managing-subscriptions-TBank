@@ -76,6 +76,7 @@ export interface SubscriptionResponse {
   is_hidden: boolean;
   is_false_positive: boolean;
   is_manual: boolean;
+  is_edited: boolean;
 }
 
 export interface SubscriptionsResponse {
@@ -141,5 +142,13 @@ export interface ManualSubscriptionRequest {
   merchant_name: string;
   amount: number;
   period_days: number;
+  category: SubscriptionCategory;
+}
+
+export interface SubscriptionOverrideRequest {
+  merchant_name: string;
+  amount: number;
+  period_days: number;
+  next_payment_date: string;
   category: SubscriptionCategory;
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { addManualSubscription, getSubscriptions } from "@/lib/api";
+import { addManualSubscription, getAnalytics, getSubscriptions } from "@/lib/api";
 import type { SubscriptionCategory, ManualSubscriptionRequest } from "@/lib/types";
 import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
@@ -20,6 +20,8 @@ const ALL_CATEGORIES: { value: SubscriptionCategory; label: string }[] = [
   { value: "other",           label: "Другое" },
 ];
 
+const NUMBER_PATTERN = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
 export default function AddPage() {
   const router = useRouter();
   const { clientId } = useClient();
@@ -32,6 +34,7 @@ export default function AddPage() {
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [bgTotal, setBgTotal] = useState<number | null>(null);
   const [bgCount, setBgCount] = useState<number | null>(null);
+  const [bgTotalError, setBgTotalError] = useState(false);
 
   // Remove body padding for this screen
   useEffect(() => {
@@ -42,23 +45,33 @@ export default function AddPage() {
   // Load background data for the teaser
   useEffect(() => {
     if (!clientId) return;
+    let active = true;
+    setBgTotal(null);
+    setBgTotalError(false);
+    getAnalytics(clientId).then((res) => {
+      if (active) setBgTotal(res.monthly_total);
+    }).catch(() => {
+      if (active) setBgTotalError(true);
+    });
     getSubscriptions(clientId).then((res) => {
       const visible = res.subscriptions.filter((s) => !s.is_hidden && !s.is_false_positive);
-      const total = visible.reduce((sum, s) => sum + s.monthly_amount, 0);
-      setBgTotal(total);
-      setBgCount(visible.length);
+      if (active) setBgCount(visible.length);
+    }).catch(() => {
+      if (active) setBgCount(null);
     });
+    return () => { active = false; };
   }, [clientId]);
 
   const categoryLabel = ALL_CATEGORIES.find((c) => c.value === category)?.label ?? "Другое";
 
   const handleSubmit = async () => {
+    if (submitting) return;
     if (!name.trim()) {
       setError("Введите название подписки");
       return;
     }
-    const amountNum = parseFloat(amount);
-    if (!amount || isNaN(amountNum) || amountNum <= 0) {
+    const amountNum = Number(amount);
+    if (!NUMBER_PATTERN.test(amount) || !Number.isFinite(amountNum) || amountNum <= 0) {
       setError("Введите корректную сумму");
       return;
     }
@@ -92,6 +105,7 @@ export default function AddPage() {
           <div className="add-bg-hero__meta">
             {bgCount !== null ? `${bgCount} активных` : ""}
           </div>
+          {bgTotalError && <div role="status">Не удалось загрузить сумму за месяц.</div>}
         </div>
       </div>
 
@@ -128,13 +142,12 @@ export default function AddPage() {
           <div className={`field${amount ? " field--filled" : ""}`}>
             <input
               className="field__input"
-              type="number"
+              type="text"
+              inputMode="decimal"
               placeholder=" "
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => setAmount(e.target.value.replace(/,/g, "."))}
               id="add-amount"
-              min="1"
-              step="0.01"
               style={{ paddingRight: "24px" }}
             />
             <label className="field__label" htmlFor="add-amount">Сумма</label>
@@ -222,7 +235,7 @@ export default function AddPage() {
 
           {/* Error message */}
           {error && (
-            <div style={{
+            <div role="alert" style={{
               padding: "12px 16px",
               background: "var(--tb-negative-bg)",
               borderRadius: "var(--tb-radius-md)",

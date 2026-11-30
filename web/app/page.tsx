@@ -2,26 +2,42 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSubscriptions } from "@/lib/api";
+import { getAnalytics, getSubscriptions } from "@/lib/api";
 import type { SubscriptionResponse } from "@/lib/types";
 import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
-import { formatRub, daysUntil, formatDateRu, daysLabel } from "@/lib/utils";
+import { formatRub, daysUntil, formatDateRu, daysLabel, isCurrentTrial } from "@/lib/utils";
 
 export default function SubscriptionsPage() {
   const router = useRouter();
   const { clientId, simulationToday } = useClient();
   const [subscriptions, setSubscriptions] = useState<SubscriptionResponse[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [totalMonthly, setTotalMonthly] = useState<number | null>(null);
+  const [potentialSavings, setPotentialSavings] = useState<number | null>(null);
+  const [totalError, setTotalError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
+    setSubscriptions(null);
+    setListError(null);
+    setTotalMonthly(null);
+    setPotentialSavings(null);
+    setTotalError(null);
     getSubscriptions(clientId)
       .then((res) => {
-        setSubscriptions(res.subscriptions);
+        if (active) setSubscriptions(res.subscriptions);
       })
-      .finally(() => setLoading(false));
-  }, [clientId]);
+      .catch(() => { if (active) setListError("Не удалось загрузить подписки."); })
+      .finally(() => { if (active) setLoading(false); });
+    getAnalytics(clientId)
+      .then((res) => { if (active) { setTotalMonthly(res.monthly_total); setPotentialSavings(res.potential_savings); } })
+      .catch(() => { if (active) setTotalError("Не удалось загрузить сумму за месяц."); });
+    return () => { active = false; };
+  }, [clientId, retry]);
 
   function handleThemeToggle() {
     const html = document.documentElement;
@@ -37,14 +53,11 @@ export default function SubscriptionsPage() {
         .sort((a, b) => a.next_payment_date.localeCompare(b.next_payment_date))
     : [];
 
-  const totalMonthly = visibleSubs.reduce((sum, s) => sum + s.monthly_amount, 0);
   const activeCount = visibleSubs.length;
-  const unusedSubs = visibleSubs.filter((s) => s.status === "possibly_unused");
-  const trialSubs = visibleSubs.filter((s) => s.status === "trial_ending");
-  const totalSavings =
-    unusedSubs.reduce((sum, s) => sum + s.monthly_amount, 0) +
-    trialSubs.reduce((sum, s) => sum + s.monthly_amount, 0);
-  const showInsight = unusedSubs.length > 0 || trialSubs.length > 0;
+  const unusedSubs = visibleSubs.filter(
+    (s) => s.status === "possibly_unused" && s.confidence === "high" && s.category === "gaming"
+  );
+  const showInsight = unusedSubs.length > 0;
 
   const topBar = (
     <header className="top-bar">
@@ -89,6 +102,14 @@ export default function SubscriptionsPage() {
     );
   }
 
+  if (listError && !subscriptions) {
+    return (
+      <div className="screen"><main className="app">{topBar}
+        <div className="card" role="alert">{listError} <button className="btn btn--ghost" onClick={() => setRetry((n) => n + 1)}>Повторить</button></div>
+      </main></div>
+    );
+  }
+
   return (
     <div className="screen">
       <main className="app">
@@ -98,12 +119,14 @@ export default function SubscriptionsPage() {
         <section className="hero">
           <div className="hero__label">Подписки и сервисы</div>
           <div className="hero__sum">
-            <span className="hero__sum-amount">{formatRub(totalMonthly)}</span>
+            <span className="hero__sum-amount">{totalMonthly === null ? "—" : formatRub(totalMonthly)}</span>
             <span className="hero__sum-suffix">в месяц</span>
           </div>
           <div className="hero__meta">
             <span>{activeCount} активных</span>
           </div>
+          {totalError && <div role="alert">{totalError} <button className="btn btn--ghost" onClick={() => setRetry((n) => n + 1)}>Повторить</button></div>}
+          {totalMonthly === null && !totalError && <div role="status">Загрузка суммы...</div>}
         </section>
 
         {/* Insight card */}
@@ -116,18 +139,12 @@ export default function SubscriptionsPage() {
                 </svg>
               </div>
               <div className="insight__text">
-                Можно экономить <b>{formatRub(totalSavings)}</b>.{" "}
+                Можно экономить <b>{potentialSavings === null ? "—" : formatRub(potentialSavings)}</b>.{" "}
                 {unusedSubs.length > 0 && (
                   <span className="muted">
                     {unusedSubs.length === 1
-                      ? "1 подписка не используется"
-                      : `${unusedSubs.length} подписки не используются`}
-                    {trialSubs.length > 0 ? ", " : ""}
-                  </span>
-                )}
-                {trialSubs.length > 0 && (
-                  <span className="muted">
-                    у {trialSubs.length === 1 ? "1" : trialSubs.length} заканчивается пробный период
+                      ? "1 подписка, возможно, не используется"
+                      : `${unusedSubs.length} подписки, возможно, не используются`}
                   </span>
                 )}
               </div>
@@ -183,10 +200,10 @@ export default function SubscriptionsPage() {
                         <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M5 8V2M2 5l3-3 3 3"/>
                         </svg>
-                        Цена выросла
+                        Ранее цена выросла
                       </span>
                     )}
-                    {sub.status === "trial_ending" && (
+                    {isCurrentTrial(sub.status, sub.next_payment_date, simulationToday) && (
                       <span className="badge badge--trial">
                         <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                           <circle cx="5" cy="5" r="4"/>
@@ -195,8 +212,8 @@ export default function SubscriptionsPage() {
                         Пробный
                       </span>
                     )}
-                    {sub.status === "possibly_unused" && (
-                      <span className="badge badge--unused">Не используется</span>
+                    {sub.status === "possibly_unused" && sub.category === "gaming" && (
+                      <span className="badge badge--unused">Возможно, не используется</span>
                     )}
                   </div>
                 </button>

@@ -10,7 +10,7 @@ import type {
 } from "@/lib/types";
 import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
-import { formatRub } from "@/lib/utils";
+import { formatRub, isCurrentTrial, unroundedMonthlyAmount } from "@/lib/utils";
 
 const CAT_COLORS: Record<SubscriptionCategory, string> = {
   streaming_video: "#FFDD2D",
@@ -38,7 +38,7 @@ const CAT_LABELS: Record<SubscriptionCategory, string> = {
 
 export default function AnalyticsPage() {
   const router = useRouter();
-  const { clientId } = useClient();
+  const { clientId, simulationToday } = useClient();
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [subscriptions, setSubscriptions] = useState<SubscriptionResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,7 +73,7 @@ export default function AnalyticsPage() {
   const catTotals = new Map<SubscriptionCategory, number>();
   for (const s of subscriptions) {
     const prev = catTotals.get(s.category) ?? 0;
-    catTotals.set(s.category, prev + s.monthly_amount);
+    catTotals.set(s.category, prev + unroundedMonthlyAmount(s.amount, s.period_days));
   }
   const catEntries = Array.from(catTotals.entries()).sort((a, b) => b[1] - a[1]);
   const total = analytics.monthly_total || 1;
@@ -90,10 +90,7 @@ export default function AnalyticsPage() {
   }
   const conicGradient = `conic-gradient(${gradientParts.join(", ")})`;
 
-  // Trial subscriptions for savings section
-  const trialSubs = subscriptions.filter((s) => s.status === "trial_ending");
-  const trialSavings = trialSubs.reduce((sum, s) => sum + s.monthly_amount, 0);
-  const totalSavings = analytics.potential_savings + trialSavings;
+  const trialSubs = subscriptions.filter((s) => isCurrentTrial(s.status, s.next_payment_date, simulationToday));
 
   return (
     <div className="screen">
@@ -180,7 +177,7 @@ export default function AnalyticsPage() {
       )}
 
       {/* Savings insight */}
-      {(analytics.recommendations.length > 0 || trialSubs.length > 0) && (
+      {analytics.recommendations.length > 0 && (
         <>
           <h2 className="section-title">Можно сэкономить</h2>
           <div className="save-insight">
@@ -191,7 +188,7 @@ export default function AnalyticsPage() {
                 </svg>
               </div>
               <div>
-                <div className="save-insight__amount">{formatRub(totalSavings)}</div>
+                <div className="save-insight__amount">{formatRub(analytics.potential_savings)}</div>
                 <div className="save-insight__caption">потенциальная экономия в месяц</div>
               </div>
             </div>
@@ -205,12 +202,22 @@ export default function AnalyticsPage() {
                   </span>
                 </li>
               ))}
+            </ul>
+          </div>
+        </>
+      )}
+
+      {trialSubs.length > 0 && (
+        <>
+          <h2 className="section-title">Пробный период</h2>
+          <div className="save-insight">
+            <ul className="save-insight__list">
               {trialSubs.map((s) => (
                 <li key={s.merchant_name} className="save-insight__item">
                   <span className="save-insight__dot" />
                   <span>
-                    <b>{s.merchant_name}</b> — пробный период заканчивается, начнётся регулярное списание{" "}
-                    <span style={{ color: "var(--text-3)" }}>({formatRub(s.monthly_amount)}/мес)</span>
+                    <b>{s.merchant_name}</b> — пробный период заканчивается, ожидается списание{" "}
+                    <span style={{ color: "var(--text-3)" }}>({formatRub(s.amount)})</span>
                   </span>
                 </li>
               ))}

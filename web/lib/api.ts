@@ -3,9 +3,11 @@ import type {
   ActionResponse,
   ActionType,
   AnalyticsResponse,
+  ClientListResponse,
   ManualSubscriptionRequest,
   NotificationsResponse,
   SubscriptionResponse,
+  SubscriptionOverrideRequest,
   SubscriptionsResponse,
 } from "@/lib/types";
 
@@ -15,10 +17,19 @@ const V1 = `${API_BASE}/api/v1`;
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${V1}${path}`, init);
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-    throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
+    const body: unknown = await res.json().catch(() => null);
+    if (body && typeof body === "object") {
+      const { detail, error } = body as { detail?: unknown; error?: unknown };
+      if (typeof detail === "string") throw new Error(detail);
+      if (typeof error === "string") throw new Error(error);
+    }
+    throw new Error(`HTTP ${res.status}`);
   }
   return res.json() as Promise<T>;
+}
+
+export function getClients(): Promise<ClientListResponse> {
+  return fetchJson<ClientListResponse>("/clients");
 }
 
 export function getSubscriptions(clientId: string): Promise<SubscriptionsResponse> {
@@ -67,4 +78,16 @@ export function addManualSubscription(
       body: JSON.stringify(data),
     }
   );
+}
+
+export function saveSubscriptionOverride(clientId: string, data: SubscriptionOverrideRequest): Promise<SubscriptionResponse> {
+  return fetchJson(`/clients/${encodeURIComponent(clientId)}/subscriptions/override`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function resetSubscriptionOverride(clientId: string, merchantName: string): Promise<SubscriptionResponse> {
+  return fetchJson(`/clients/${encodeURIComponent(clientId)}/subscriptions/override?merchant_name=${encodeURIComponent(merchantName)}`, { method: "DELETE" });
 }

@@ -832,6 +832,7 @@ a { color: inherit; }
 
 .detail-hero__price-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
@@ -1647,3 +1648,17 @@ a { color: inherit; }
 
 /* Add screen has no fixed tabbar — remove extra bottom padding from .screen */
 body.is-sheet-screen .screen { padding-bottom: env(safe-area-inset-bottom, 0); }
+
+.edit-sub { margin-top: 8px; }
+.edit-sub__note { color: var(--text-2); font-size: var(--tb-fs-sm); margin: 8px 0 16px; }
+.edit-sub form { display: grid; gap: 8px; }
+.edit-sub label { color: var(--text-2); font-size: var(--tb-fs-sm); margin-top: 8px; }
+.edit-sub input, .edit-sub select {
+  width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px;
+  border: 1px solid transparent; border-radius: var(--tb-radius-md);
+  background: var(--surface-2); color: var(--text-1); font: inherit; color-scheme: inherit;
+}
+.edit-sub input:focus-visible, .edit-sub select:focus-visible { outline: 2px solid var(--text-link); outline-offset: 2px; }
+.edit-sub__error { color: var(--tb-negative); margin: 8px 0; }
+.edit-sub__buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.edit-sub__buttons button:disabled { opacity: .55; cursor: not-allowed; }

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getSubscriptions, postAction } from "@/lib/api";
 import type { SubscriptionResponse } from "@/lib/types";
 import { useClient } from "@/lib/ClientContext";
+import { EditSubscription, type EditSubscriptionHandle } from "./EditSubscription";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import {
   formatRub,
@@ -14,6 +15,7 @@ import {
   shortMonthFromYYYYMM,
   formatConfidencePct,
   paymentIntervals,
+  isCurrentTrial,
 } from "@/lib/utils";
 
 export default function SubscriptionDetailPage() {
@@ -22,17 +24,28 @@ export default function SubscriptionDetailPage() {
   const { clientId, simulationToday } = useClient();
   const [sub, setSub] = useState<SubscriptionResponse | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const editRef = useRef<EditSubscriptionHandle>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+
+  const closeEdit = () => {
+    setEditing(false);
+    requestAnimationFrame(() => editButtonRef.current?.focus());
+  };
 
   const merchantName = decodeURIComponent(params.id as string);
 
   const fetchSub = () => {
     if (!clientId) return;
     setLoading(true);
+    setError(null);
     getSubscriptions(clientId)
       .then((res) => {
         const found = res.subscriptions.find((s) => s.merchant_name === merchantName);
         setSub(found ?? null);
       })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : "Не удалось загрузить подписку"))
       .finally(() => setLoading(false));
   };
 
@@ -42,9 +55,18 @@ export default function SubscriptionDetailPage() {
   }, [clientId, merchantName]);
 
   const handleAction = async (action: Parameters<typeof postAction>[2]) => {
-    await postAction(clientId, merchantName, action);
-    fetchSub();
+    try {
+      await postAction(clientId, merchantName, action);
+      fetchSub();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Не удалось выполнить действие");
+      throw e;
+    }
   };
+
+  if (error && sub === undefined) {
+    return <div className="screen"><div className="card" role="alert">{error} <button className="btn btn--ghost" onClick={fetchSub}>Повторить</button></div></div>;
+  }
 
   if (loading && sub === undefined) {
     return (
@@ -95,10 +117,11 @@ export default function SubscriptionDetailPage() {
   const last6 = months.slice(-6);
   const maxAmt = last6.length > 0 ? Math.max(...last6.map(([, a]) => a)) : 1;
   const currentMonth = simulationToday.slice(0, 7);
-  const newPrice = sub.amount;
+  const sortedHistory = [...sub.price_history].sort((a, b) => a.date.localeCompare(b.date));
+  const newPrice = sortedHistory.at(-1)?.amount ?? 0;
   const bars = last6.map(([ym, amt]) => ({
     ym,
-    amount: Math.round(amt),
+    amount: amt,
     height: Math.round((amt / maxAmt) * 100),
     isNew: amt >= newPrice * 0.98,
     isCurrent: ym === currentMonth,
@@ -107,8 +130,7 @@ export default function SubscriptionDetailPage() {
   // Price increase info
   let oldPrice: number | null = null;
   if (sub.status === "price_increased" && sub.price_history.length > 0) {
-    const sorted = [...sub.price_history].sort((a, b) => a.date.localeCompare(b.date));
-    for (const e of sorted) {
+    for (const e of sortedHistory) {
       if (e.amount < newPrice * 0.97) {
         oldPrice = e.amount;
         break;
@@ -128,7 +150,7 @@ export default function SubscriptionDetailPage() {
     other: "Другое",
   };
 
-  const periodLabel = sub.period_days <= 8 ? "в неделю" : "в месяц";
+  const periodLabel = sub.period_days === 7 ? "в неделю" : sub.period_days === 30 ? "в месяц" : `раз в ${sub.period_days} дн.`;
   const nextDate = formatDateRu(sub.next_payment_date);
   const daysLeft = daysUntil(sub.next_payment_date, simulationToday);
 
@@ -140,14 +162,19 @@ export default function SubscriptionDetailPage() {
     <div className="screen">
       {/* Top bar */}
       <header className="top-bar">
-        <button className="icon-button back-button" onClick={() => router.back()}>
+        <button className="icon-button back-button" aria-label={editing ? "Вернуться к подписке" : "Назад"} onClick={() => editing ? editRef.current?.requestClose() : router.back()}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 18l-6-6 6-6"/>
           </svg>
         </button>
         <div className="top-bar__center">{sub.merchant_name}</div>
-        <div className="top-bar__spacer" />
+        <button ref={editButtonRef} className="icon-button" aria-label="Исправить подписку" aria-expanded={editing} onClick={() => setEditing(true)} disabled={editing}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+        </button>
       </header>
+
+      {error && <div className="card" role="alert">{error}</div>}
+      {editing ? <EditSubscription ref={editRef} sub={sub} onClose={closeEdit} onSaved={(updated) => { setSub(updated); closeEdit(); }} /> : <>
 
       {/* Detail hero */}
       <div className="detail-hero">
@@ -171,15 +198,16 @@ export default function SubscriptionDetailPage() {
               Цена выросла
             </span>
           )}
-          {sub.status === "trial_ending" && (
+          {isCurrentTrial(sub.status, sub.next_payment_date, simulationToday) && (
             <span className="badge badge--trial badge--lg">
               Пробный период
             </span>
           )}
           {sub.status === "possibly_unused" && (
-            <span className="badge badge--unused badge--lg">Не используется</span>
+            <span className="badge badge--unused badge--lg">Возможно, не использовалась</span>
           )}
         </div>
+        <div className="detail-hero__sub">Сумма следующего списания{sub.is_edited ? " · исправлено вами" : ""}</div>
         <div className="detail-hero__next">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <rect x="1" y="2" width="12" height="11" rx="2"/>
@@ -193,7 +221,8 @@ export default function SubscriptionDetailPage() {
 
       {/* "Что происходит" card */}
       <div className="card">
-        <div className="card__title">Что происходит</div>
+        <div className="card__title">Что обнаружено в истории</div>
+        <div className="edit-sub__note">Статус и причины отражают предыдущие данные, а не проверку текущего использования.</div>
 
         {sub.status === "price_increased" && oldPrice !== null && (
           <>
@@ -210,16 +239,14 @@ export default function SubscriptionDetailPage() {
               </span>
             </div>
             <div className="explain__text">
-              Стоимость подписки выросла. За год вы заплатите дополнительно{" "}
-              {formatRub(Math.abs((newPrice - oldPrice) * (365 / sub.period_days)))}.
+              В истории платежей обнаружен рост стоимости.
             </div>
           </>
         )}
 
         {sub.status === "trial_ending" && (
           <div className="explain__text">
-            Пробный период заканчивается. С <b>{formatDateRu(sub.next_payment_date)}</b> начнётся
-            регулярное списание <b>{formatRub(sub.amount)}</b>.
+            По истории обнаружен пробный период. Следующее ожидаемое списание: <b>{formatDateRu(sub.next_payment_date)}</b>, сумма <b>{formatRub(sub.amount)}</b>.
           </div>
         )}
 
@@ -240,6 +267,7 @@ export default function SubscriptionDetailPage() {
       <section className="card why" aria-labelledby="why-title">
         <h2 id="why-title" className="card__title">Почему это подписка</h2>
 
+        <div className="edit-sub__note">Исторические признаки обнаружения подписки</div>
         <div className="why__confidence">
           Уверенность <b>{formatConfidencePct(sub.ml_probability)}</b>
           {sub.is_manual && <span className="why__confidence-note">добавлено вами</span>}
@@ -293,7 +321,7 @@ export default function SubscriptionDetailPage() {
           <div className="history__chart">
             {bars.map(({ ym, amount, height, isNew }) => (
               <div key={ym} className={`history__bar${isNew && showLegend ? " history__bar--new" : ""}`}>
-                <div className="history__bar-value">{amount}</div>
+                <div className="history__bar-value">{formatRub(amount)}</div>
                 <div className="history__bar-fill" style={{ height: `${Math.max(height, 8)}%` }} />
               </div>
             ))}
@@ -314,7 +342,7 @@ export default function SubscriptionDetailPage() {
           <button
             className="action"
             style={{ width: "100%", background: "none", border: "none", textAlign: "left" }}
-            onClick={() => handleAction(sub.is_important ? "unmark_important" : "mark_important")}
+            onClick={() => void handleAction(sub.is_important ? "unmark_important" : "mark_important").catch(() => {})}
           >
             <div className="cat-icon cat-icon--sm cat-icon--info">
               <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -333,7 +361,7 @@ export default function SubscriptionDetailPage() {
               <input
                 type="checkbox"
                 checked={sub.is_important}
-                onChange={() => handleAction(sub.is_important ? "unmark_important" : "mark_important")}
+                onChange={() => void handleAction(sub.is_important ? "unmark_important" : "mark_important").catch(() => {})}
               />
               <div className="toggle__track">
                 <div className="toggle__thumb" />
@@ -345,7 +373,7 @@ export default function SubscriptionDetailPage() {
           <button
             className="action"
             style={{ width: "100%", background: "none", border: "none", textAlign: "left" }}
-            onClick={() => handleAction(sub.is_muted ? "unmute_notifications" : "mute_notifications")}
+            onClick={() => void handleAction(sub.is_muted ? "unmute_notifications" : "mute_notifications").catch(() => {})}
           >
             <div className="cat-icon cat-icon--sm cat-icon--cloud">
               <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -367,7 +395,7 @@ export default function SubscriptionDetailPage() {
               <input
                 type="checkbox"
                 checked={!sub.is_muted}
-                onChange={() => handleAction(sub.is_muted ? "unmute_notifications" : "mute_notifications")}
+                onChange={() => void handleAction(sub.is_muted ? "unmute_notifications" : "mute_notifications").catch(() => {})}
               />
               <div className="toggle__track">
                 <div className="toggle__thumb" />
@@ -384,7 +412,7 @@ export default function SubscriptionDetailPage() {
             style={{ width: "100%", background: "none", border: "none", textAlign: "left" }}
             onClick={() => {
               if (window.confirm("Пометить как ошибочно определённую?")) {
-                handleAction("mark_false_positive").then(() => router.push("/"));
+                handleAction("mark_false_positive").then(() => router.push("/")).catch(() => {});
               }
             }}
           >
@@ -405,7 +433,7 @@ export default function SubscriptionDetailPage() {
             style={{ width: "100%", background: "none", border: "none", textAlign: "left" }}
             onClick={() => {
               if (window.confirm("Скрыть подписку?")) {
-                handleAction("hide").then(() => router.push("/"));
+                handleAction("hide").then(() => router.push("/")).catch(() => {});
               }
             }}
           >
@@ -423,6 +451,7 @@ export default function SubscriptionDetailPage() {
       </ul>
 
       <div className="detail-bottom-pad" />
+      </>}
     </div>
   );
 }
