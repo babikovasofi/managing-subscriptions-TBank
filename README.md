@@ -6,9 +6,9 @@ MVP мобильного сервиса, который автоматическ
 
 ## Демо
 
-**[https://luminous-manifestation-production-f97f.up.railway.app](https://luminous-manifestation-production-802c.up.railway.app)**
+**[https://89.169.136.199.sslip.io](https://89.169.136.199.sslip.io/)**
 
-API: [https://managing-subscriptions-tbank-production.up.railway.app](https://managing-subscriptions-tbank-production.up.railway.app)
+API: [https://89.169.136.199.sslip.io/api/v1/clients](https://89.169.136.199.sslip.io/api/v1/clients)
 
 Оптимизировано под мобильный viewport (375–430px) — открывайте с телефона или DevTools Mobile.
 
@@ -48,7 +48,7 @@ API: [https://managing-subscriptions-tbank-production.up.railway.app](https://ma
 |---|---|
 | Backend | Python 3.11, FastAPI, SQLAlchemy, SQLite, LightGBM, scikit-learn |
 | Frontend | Next.js 14 (App Router), TypeScript, Tailwind CSS |
-| Deploy | Railway (API + фронт) |
+| Deploy | Яндекс Облако: ВМ, Docker Compose, Caddy (HTTPS через sslip.io) |
 
 ---
 
@@ -83,4 +83,4 @@ npm run dev
 ## Как запустить задеплоенный сайт
 
 Открой в браузере (оптимизировано под мобильный):
-**[https://luminous-manifestation-production-f97f.up.railway.app](https://luminous-manifestation-production-802c.up.railway.app)**
+**[https://89.169.136.199.sslip.io](https://89.169.136.199.sslip.io/)**

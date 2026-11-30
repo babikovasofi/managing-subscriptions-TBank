@@ -12,6 +12,8 @@ import {
   daysUntil,
   daysLabel,
   shortMonthFromYYYYMM,
+  formatConfidencePct,
+  paymentIntervals,
 } from "@/lib/utils";
 
 export default function SubscriptionDetailPage() {
@@ -132,6 +134,8 @@ export default function SubscriptionDetailPage() {
 
   const showLegend = sub.status === "price_increased" && oldPrice !== null;
 
+  const payments = paymentIntervals(sub.price_history);
+
   return (
     <div className="screen">
       {/* Top bar */}
@@ -231,6 +235,44 @@ export default function SubscriptionDetailPage() {
           </div>
         )}
       </div>
+
+      {/* "Почему это подписка" card */}
+      <section className="card why" aria-labelledby="why-title">
+        <h2 id="why-title" className="card__title">Почему это подписка</h2>
+
+        <div className="why__confidence">
+          Уверенность <b>{formatConfidencePct(sub.ml_probability)}</b>
+          {sub.is_manual && <span className="why__confidence-note">добавлено вами</span>}
+        </div>
+
+        {sub.reasons.length > 0 && (
+          <ul className="why__reasons">
+            {sub.reasons.map((reason, i) => (
+              <li key={i} className="why__reason">{reason}</li>
+            ))}
+          </ul>
+        )}
+
+        {payments.length > 0 && (
+          <>
+            <h3 className="why__subtitle">Платежи</h3>
+            <ol className="timeline">
+              {payments.map((p, i) => (
+                <li key={`${p.date}-${i}`} className="timeline__item">
+                  {p.daysSincePrev !== null && (
+                    <div className="timeline__gap">{p.daysSincePrev} дн.</div>
+                  )}
+                  <div className="timeline__row">
+                    <span className="timeline__dot" aria-hidden="true" />
+                    <span className="timeline__date">{formatDateRu(p.date)}</span>
+                    <span className="timeline__amount">{formatRub(p.amount)}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </section>
 
       {/* History chart */}
       {bars.length > 0 && (
