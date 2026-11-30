@@ -10,7 +10,7 @@ CLI:
   python -m ml.pipeline.analytics   — demo for 4 scripted clients
 """
 
-import statistics
+import math
 import sys
 from dataclasses import dataclass
 from datetime import date
@@ -43,17 +43,36 @@ def _fmt_date(d: date) -> str:
     return f"{d.day} {_MONTH_NAMES_GEN[d.month]}"
 
 
+def format_money(amount: float) -> str:
+    """Format rubles to kopecks, omitting the decimal part for whole rubles."""
+    value = f"{amount:.2f}"
+    if value.endswith(".00"):
+        return value[:-3]
+    return value.replace(".", ",")
+
+
 def _monthly_amount(sub: Subscription) -> float:
     """Normalize last payment amount to a monthly equivalent."""
     return sub.amount * (DAYS_PER_MONTH / max(sub.period_days, 1))
+
+
+def _historical_median(amounts: list[float]) -> float:
+    """Avoid overflow in the midpoint of two large, finite payments."""
+    values = sorted(amounts)
+    middle = len(values) // 2
+    if len(values) % 2:
+        return values[middle]
+    left, right = values[middle - 1], values[middle]
+    total = left + right
+    return total / 2 if math.isfinite(total) else left / 2 + right / 2
 
 
 def _price_increase_amounts(sub: Subscription) -> tuple[float, float]:
     """Return (old_median, new_median), mirroring detect_price_increase logic."""
     amounts = [amt for _, amt in sub.price_history]
     if len(amounts) >= 6:
-        return statistics.median(amounts[:3]), statistics.median(amounts[-3:])
-    return statistics.median(amounts[:-1]), amounts[-1]
+        return _historical_median(amounts[:3]), _historical_median(amounts[-3:])
+    return _historical_median(amounts[:-1]), amounts[-1]
 
 
 # ── output dataclasses ────────────────────────────────────────────────────────
@@ -98,7 +117,7 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
     potential_savings = sum(
         monthly[s.merchant_name]
         for s in subs
-        if s.status == "possibly_unused" and s.confidence == "high"
+        if s.status == "possibly_unused" and s.confidence == "high" and s.category == "gaming"
     )
 
     notifications: list[Notification] = []
@@ -110,13 +129,13 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
         days = (s.next_payment_date - today).days
         if 0 <= days <= 7:
             if days == 0:
-                text = f"Сегодня спишется {s.amount:.0f} ₽ за «{s.merchant_name}»."
+                text = f"Сегодня спишется {format_money(s.amount)} ₽ за «{s.merchant_name}»."
             elif days == 1:
-                text = f"Завтра спишется {s.amount:.0f} ₽ за «{s.merchant_name}»."
+                text = f"Завтра спишется {format_money(s.amount)} ₽ за «{s.merchant_name}»."
             elif days <= 4:
-                text = f"Через {days} дня спишется {s.amount:.0f} ₽ за «{s.merchant_name}»."
+                text = f"Через {days} дня спишется {format_money(s.amount)} ₽ за «{s.merchant_name}»."
             else:
-                text = f"Через {days} дней спишется {s.amount:.0f} ₽ за «{s.merchant_name}»."
+                text = f"Через {days} дней спишется {format_money(s.amount)} ₽ за «{s.merchant_name}»."
             notifications.append(Notification(
                 date=today,
                 text=text,
@@ -125,12 +144,12 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
             ))
 
     for s in subs:
-        if s.status == "trial_ending":
+        if s.status == "trial_ending" and 0 <= (s.next_payment_date - today).days <= 7:
             notifications.append(Notification(
                 date=today,
                 text=(
                     f"Пробный период «{s.merchant_name}» заканчивается — "
-                    f"первое полное списание ожидается {_fmt_date(s.next_payment_date)}."
+                    f"первое полное списание {format_money(s.amount)} ₽ ожидается {_fmt_date(s.next_payment_date)}."
                 ),
                 type="trial_ending",
                 merchant_name=s.merchant_name,
@@ -141,7 +160,7 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
             old, new = _price_increase_amounts(s)
             notifications.append(Notification(
                 date=today,
-                text=f"Стоимость «{s.merchant_name}» выросла с {old:.0f} ₽ до {new:.0f} ₽.",
+                text=f"Стоимость «{s.merchant_name}» выросла с {format_money(old)} ₽ до {format_money(new)} ₽.",
                 type="price_increased",
                 merchant_name=s.merchant_name,
             ))
@@ -152,7 +171,7 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
             date=today,
             text=(
                 f"Вы платите за {len(subs)} {_sub_plural(len(subs))}, "
-                f"общая сумма — {monthly_total:.0f} ₽/мес."
+                f"общая сумма — {format_money(monthly_total)} ₽/мес."
             ),
             type="summary",
             merchant_name=None,
@@ -169,7 +188,7 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
             monthly_amount=monthly[s.merchant_name],
         )
         for s in subs
-        if s.status == "possibly_unused" and s.confidence == "high"
+        if s.status == "possibly_unused" and s.confidence == "high" and s.category == "gaming"
     ]
 
     return ClientAnalytics(
@@ -219,11 +238,11 @@ def main() -> None:
 
         print(f"\n{'=' * 72}")
         print(f"[{client_id}] {scenario}")
-        print(f"  monthly_total:     {a.monthly_total:.0f} ₽/мес")
-        print(f"  potential_savings: {a.potential_savings:.0f} ₽/мес")
+        print(f"  monthly_total:     {format_money(a.monthly_total)} ₽/мес")
+        print(f"  potential_savings: {format_money(a.potential_savings)} ₽/мес")
         print(f"  top_3:")
         for s in a.top_3:
-            print(f"    {s.merchant_name:<32} {_monthly_amount(s):.0f} ₽/мес")
+            print(f"    {s.merchant_name:<32} {format_money(_monthly_amount(s))} ₽/мес")
         print(f"  notifications ({len(a.notifications)}):")
         for n in a.notifications:
             tag = f"[{n.type}]"
@@ -231,7 +250,7 @@ def main() -> None:
         if a.recommendations:
             print(f"  recommendations ({len(a.recommendations)}):")
             for r in a.recommendations:
-                print(f"    {r.merchant_name}  ({r.monthly_amount:.0f} ₽/мес)")
+                print(f"    {r.merchant_name}  ({format_money(r.monthly_amount)} ₽/мес)")
                 print(f"      {r.text}")
                 for reason in r.reasons:
                     print(f"      - {reason}")

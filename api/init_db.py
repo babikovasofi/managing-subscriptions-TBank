@@ -12,38 +12,48 @@ from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
+from sqlalchemy import Engine, text
 from sqlalchemy.orm import sessionmaker
 
-from api.db.models import Base, SubscriptionCache
+from api.db.models import ManualSubscription, SubscriptionCache
+from api.db.migrations import migrate
+from ml.pipeline.time_utils import get_simulation_today
 from api.db.session import get_engine
 from data.generator.config import TRANSACTIONS_OUTPUT_PATH
 from ml.pipeline.analytics import DAYS_PER_MONTH
-from ml.pipeline.run import run_pipeline
 
 
-def main() -> None:
-    engine = get_engine()
-    Base.metadata.create_all(engine)
+def run_pipeline(path: str):
+    from ml.pipeline.run import run_pipeline as run
+    return run(path)
+
+
+def main(engine: Engine | None = None, tx_path: Path | None = None) -> None:
+    engine = engine or get_engine()
+    db_path = Path(engine.url.database) if engine.url.database else Path(":memory:")
+    original_mtime = db_path.stat().st_mtime if db_path.exists() else None
+    migrate(engine, get_simulation_today().date())
     print("Tables created (or already exist).")
 
     # Skip rebuild if the DB is newer than transactions.csv and already has data.
-    db_path = Path(__file__).parent.parent / "data" / "output" / "subscriptions.db"
-    tx_path = Path(TRANSACTIONS_OUTPUT_PATH)
+    tx_path = tx_path or Path(TRANSACTIONS_OUTPUT_PATH)
     if db_path.exists() and tx_path.exists():
         _Session = sessionmaker(bind=engine)
         with _Session() as _s:
             cached_count = _s.query(SubscriptionCache).count()
-        if cached_count > 0 and db_path.stat().st_mtime > tx_path.stat().st_mtime:
+        if cached_count > 0 and original_mtime is not None and original_mtime > tx_path.stat().st_mtime:
             print(f"DB is fresh ({cached_count} cached rows, newer than transactions.csv). Skipping rebuild.")
             return
 
     print("Running ML pipeline on full dataset...")
-    results = run_pipeline(TRANSACTIONS_OUTPUT_PATH)
+    results = run_pipeline(str(tx_path))
     total_subs = sum(len(subs) for subs in results.values())
     print(f"Pipeline done: {len(results)} clients, {total_subs} subscriptions total.")
 
     Session = sessionmaker(bind=engine)
     with Session() as session:
+        # Serialize cache replacement with manual creation and override writes.
+        session.execute(text("BEGIN IMMEDIATE"))
         deleted = session.query(SubscriptionCache).delete()
         print(f"Cleared {deleted} old cache rows.")
 
@@ -74,6 +84,21 @@ def main() -> None:
                 ))
                 rows_added += 1
 
+        session.flush()
+        # Use the same identity, visibility and reset projection as API writes.
+        from fastapi import HTTPException
+        from api.app.main import _effective_subscriptions, _validate_projected_amounts
+
+        client_ids = {row[0] for row in session.query(SubscriptionCache.client_id).distinct()}
+        client_ids.update(row[0] for row in session.query(ManualSubscription.client_id).distinct())
+        today = get_simulation_today().date()
+        for client_id in client_ids:
+            try:
+                effective = _effective_subscriptions(session, client_id, today)
+                base = _effective_subscriptions(session, client_id, today, include_overrides=False)
+                _validate_projected_amounts(effective, base)
+            except HTTPException as exc:
+                raise ValueError(f"Cache rebuild rejected for client {client_id}: {exc.detail}") from exc
         session.commit()
 
     print(f"Wrote {rows_added} rows to subscriptions_cache.")

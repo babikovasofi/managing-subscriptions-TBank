@@ -1,4 +1,8 @@
-from pydantic import BaseModel
+from datetime import date
+import math
+import re
+
+from pydantic import BaseModel, field_validator
 
 
 class PriceHistoryItem(BaseModel):
@@ -28,6 +32,7 @@ class SubscriptionResponse(BaseModel):
     is_hidden: bool
     is_false_positive: bool
     is_manual: bool
+    is_edited: bool = False
 
 
 class TopSubscription(BaseModel):
@@ -92,8 +97,57 @@ class ActionResponse(BaseModel):
     ok: bool
 
 
+CATEGORIES = {"streaming_video", "streaming_music", "cloud_storage", "education", "gaming", "food_delivery", "productivity", "reading", "other"}
+
+
 class ManualSubscriptionRequest(BaseModel):
     merchant_name: str
     amount: float
     period_days: int
     category: str
+
+    @field_validator("merchant_name", mode="before")
+    @classmethod
+    def validate_name(cls, value: object) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("merchant_name cannot be empty")
+        return value
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def validate_amount(cls, value: object) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("amount must be finite and > 0")
+        try:
+            amount = float(value)
+        except OverflowError as exc:
+            raise ValueError("amount must be finite and > 0") from exc
+        if not math.isfinite(amount) or amount <= 0:
+            raise ValueError("amount must be finite and > 0")
+        return amount
+
+    @field_validator("period_days", mode="before")
+    @classmethod
+    def validate_period(cls, value: object) -> int:
+        if type(value) is not int or not 1 <= value <= 366:
+            raise ValueError("period_days must be an integer from 1 to 366")
+        return value
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def validate_category(cls, value: object) -> str:
+        if not isinstance(value, str) or value not in CATEGORIES:
+            raise ValueError("invalid category")
+        return value
+
+
+class OverrideRequest(ManualSubscriptionRequest):
+    next_payment_date: str
+
+    @field_validator("next_payment_date", mode="before")
+    @classmethod
+    def validate_date(cls, value: object) -> str:
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError("invalid date")
+        date.fromisoformat(value)
+        return value

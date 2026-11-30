@@ -51,3 +51,15 @@ class ManualSubscription(Base):
     period_days = Column(Integer, nullable=False)
     category = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    simulation_base_date = Column(String, nullable=True)
+
+
+class SubscriptionOverride(Base):
+    __tablename__ = "subscription_overrides"
+
+    client_id = Column(String, primary_key=True)
+    merchant_key = Column(String, primary_key=True)
+    amount = Column(Float, nullable=False)
+    period_days = Column(Integer, nullable=False)
+    next_payment_date = Column(String, nullable=False)
+    category = Column(String, nullable=False)

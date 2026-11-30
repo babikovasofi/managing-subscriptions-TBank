@@ -6,10 +6,15 @@ Run:
 """
 
 import json
+import math
+import re
 from datetime import date, timedelta
 
 from faker import Faker as _Faker
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -20,6 +25,7 @@ from api.app.schemas import (
     ClientInfo,
     ClientListResponse,
     ManualSubscriptionRequest,
+    OverrideRequest,
     Notification,
     NotificationsResponse,
     Recommendation,
@@ -27,9 +33,12 @@ from api.app.schemas import (
     SubscriptionsListResponse,
     TopSubscription,
 )
-from api.db.models import ManualSubscription, SubscriptionCache, UserAction
-from api.db.session import get_db
-from ml.pipeline.analytics import DAYS_PER_MONTH, compute_analytics
+from api.db.models import ManualSubscription, SubscriptionCache, SubscriptionOverride, UserAction
+from api.db.migrations import migrate
+from api.db.session import get_db, get_engine
+from ml.pipeline.analytics import (
+    DAYS_PER_MONTH, _historical_median, compute_analytics, format_money,
+)
 from ml.pipeline.schema import Subscription as SubModel
 from ml.pipeline.time_utils import get_simulation_today
 
@@ -41,6 +50,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.on_event("startup")
+def migrate_database() -> None:
+    migrate(get_engine(), get_simulation_today().date())
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    if request.url.path.endswith(("/subscriptions/manual", "/subscriptions/override")) and request.method in {"POST", "PUT"}:
+        return JSONResponse(status_code=400, content={"detail": "Некорректные данные подписки."})
+    from fastapi.exception_handlers import request_validation_exception_handler
+    return await request_validation_exception_handler(request, exc)
+
 
 # ── constants ─────────────────────────────────────────────────────────────────
 
@@ -93,6 +115,8 @@ _UNDO_MAP: dict[str, list[str]] = {
     "unhide":              ["hide", "mark_false_positive"],
 }
 
+_TRIAL_SYMBOLIC_LIMIT_RUB = 10.0  # Matches the historical trial evidence rule.
+
 _VALID_CATEGORIES = {
     "streaming_video", "streaming_music", "cloud_storage",
     "education", "gaming", "food_delivery", "productivity",
@@ -142,10 +166,9 @@ def _compute_monthly_delta(
         return None, None
 
     delta_rub = round(delta, 2)
-    delta_int = round(delta)
     if delta > 0:
-        return delta_rub, f"+{delta_int} ₽ за месяц"
-    return delta_rub, f"{delta_int} ₽ за месяц"
+        return delta_rub, f"+{format_money(delta_rub)} ₽ за месяц"
+    return delta_rub, f"{format_money(delta_rub)} ₽ за месяц"
 
 
 def _include_client(client_id: str) -> bool:
@@ -162,7 +185,7 @@ def _get_user_flags(db: Session, client_id: str) -> dict[str, set[str]]:
     rows = db.query(UserAction).filter(UserAction.client_id == client_id).all()
     flags: dict[str, set[str]] = {}
     for row in rows:
-        flags.setdefault(row.merchant_name, set()).add(row.action_type)
+        flags.setdefault(_identity(row.merchant_name), set()).add(row.action_type)
     return flags
 
 
@@ -175,19 +198,54 @@ def _derive_flags(action_types: set[str]) -> dict[str, bool]:
     }
 
 
+def _historical_reasons(row: SubscriptionCache, history: list[dict]) -> list[str]:
+    """Restore kopecks in known legacy reason templates from original evidence."""
+    reasons = json.loads(row.reasons_json)
+    amounts = [float(payment["amount"]) for payment in history]
+    result = []
+    for reason in reasons:
+        if row.status == "price_increased" and len(amounts) >= 2:
+            match = re.fullmatch(r"Цена выросла с .+? ₽ до .+? ₽ \(\+.+? ₽, (\+.+?%)\)", reason)
+            if match:
+                # Same historical median selection as the original classifier.
+                old = _historical_median(amounts[:3] if len(amounts) >= 6 else amounts[:-1])
+                new = _historical_median(amounts[-3:]) if len(amounts) >= 6 else amounts[-1]
+                reason = (f"Цена выросла с {format_money(old)} ₽ до {format_money(new)} ₽ "
+                          f"(+{format_money(new - old)} ₽, {match.group(1)})")
+        elif row.status == "trial_ending" and amounts:
+            if re.fullmatch(r"Обнаружен пробный период: последнее списание составило .+? ₽", reason):
+                reason = f"Обнаружен пробный период: последнее списание составило {format_money(amounts[-1])} ₽"
+            else:
+                match = re.fullmatch(r"Первое полное списание (.+?) ₽ ожидается через .+? дн\.", reason)
+                if match:
+                    full = [amount for amount in amounts if amount >= _TRIAL_SYMBOLIC_LIMIT_RUB]
+                    if row.n_payments < 3:
+                        expected = row.amount
+                    elif full:
+                        expected = _historical_median(full)
+                    else:
+                        expected = None
+                    amount_text = format_money(expected) if expected is not None else match.group(1)
+                    reason = (f"Исторический прогноз: первое полное списание {amount_text} ₽ "
+                              f"ожидалось {row.next_payment_date}.")
+        result.append(reason)
+    return result
+
+
 def _cache_row_to_response(
     row: SubscriptionCache,
     flags: dict[str, bool],
     today: date,
 ) -> SubscriptionResponse:
     days_until = (date.fromisoformat(row.next_payment_date) - today).days
+    history = json.loads(row.price_history_json)
     return SubscriptionResponse(
         client_id=row.client_id,
         merchant_name=row.merchant_name,
         category=row.category,
         amount=row.amount,
         monthly_amount=row.monthly_amount,
-        price_history=json.loads(row.price_history_json),
+        price_history=history,
         period_days=row.period_days,
         first_payment_date=row.first_payment_date,
         last_payment_date=row.last_payment_date,
@@ -196,7 +254,7 @@ def _cache_row_to_response(
         n_payments=row.n_payments,
         status=row.status,
         confidence=row.confidence,
-        reasons=json.loads(row.reasons_json),
+        reasons=_historical_reasons(row, history),
         ml_probability=row.ml_probability,
         is_manual=False,
         **flags,
@@ -208,9 +266,10 @@ def _manual_row_to_response(
     flags: dict[str, bool],
     today: date,
 ) -> SubscriptionResponse:
-    next_date = today + timedelta(days=row.period_days)
+    base_date = date.fromisoformat(row.simulation_base_date)
+    next_date = base_date + timedelta(days=row.period_days)
     monthly = round(row.amount * (DAYS_PER_MONTH / max(row.period_days, 1)), 2)
-    today_str = today.isoformat()
+    today_str = base_date.isoformat()
     return SubscriptionResponse(
         client_id=row.client_id,
         merchant_name=row.merchant_name,
@@ -222,7 +281,7 @@ def _manual_row_to_response(
         first_payment_date=today_str,
         last_payment_date=today_str,
         next_payment_date=next_date.isoformat(),
-        days_until_next_payment=row.period_days,
+        days_until_next_payment=(next_date - today).days,
         n_payments=1,
         status="active",
         confidence="high",
@@ -233,73 +292,87 @@ def _manual_row_to_response(
     )
 
 
-def _cache_row_to_submodel(row: SubscriptionCache) -> SubModel:
-    price_history_raw = json.loads(row.price_history_json)
-    price_history = [
-        (date.fromisoformat(item["date"]), float(item["amount"]))
-        for item in price_history_raw
-    ]
+def _identity(name: str) -> str:
+    return name.strip().casefold()
+
+
+def _effective_subscriptions(
+    db: Session, client_id: str, today: date, *, include_overrides: bool = True,
+) -> list[SubscriptionResponse]:
+    flags = _get_user_flags(db, client_id)
+    sources: dict[str, SubscriptionCache | ManualSubscription] = {}
+    for row in db.query(SubscriptionCache).filter_by(client_id=client_id).order_by(SubscriptionCache.merchant_name):
+        sources.setdefault(_identity(row.merchant_name), row)
+    for row in db.query(ManualSubscription).filter_by(client_id=client_id).order_by(ManualSubscription.merchant_name):
+        sources[_identity(row.merchant_name)] = row
+    overrides = {row.merchant_key: row for row in db.query(SubscriptionOverride).filter_by(client_id=client_id)}
+    result = []
+    for key, row in sources.items():
+        action_flags = _derive_flags(flags.get(key, set()))
+        sub = (_manual_row_to_response(row, action_flags, today) if isinstance(row, ManualSubscription)
+               else _cache_row_to_response(row, action_flags, today))
+        override = overrides.get(key) if include_overrides else None
+        if override is not None:
+            sub.amount = override.amount
+            sub.period_days = override.period_days
+            sub.category = override.category
+            sub.next_payment_date = override.next_payment_date
+            sub.days_until_next_payment = (date.fromisoformat(override.next_payment_date) - today).days
+            sub.monthly_amount = round(override.amount * (DAYS_PER_MONTH / override.period_days), 2)
+            sub.is_edited = True
+        result.append(sub)
+    return sorted(result, key=lambda sub: sub.next_payment_date)
+
+
+def _validate_projected_amounts(
+    effective: list[SubscriptionResponse],
+    base: list[SubscriptionResponse],
+    candidate: SubscriptionResponse | None = None,
+) -> None:
+    """Keep every possible visible total finite, including after unhide or reset."""
+    current = {_identity(sub.merchant_name): sub for sub in effective}
+    originals = {_identity(sub.merchant_name): sub for sub in base}
+    if candidate is not None:
+        key = _identity(candidate.merchant_name)
+        current[key] = candidate
+        if key not in originals:
+            originals[key] = candidate
+
+    monthly_total = 0.0
+    historical_totals: dict[str, float] = {}
+    for identity, sub in current.items():
+        original = originals[identity]
+        monthly = sub.amount * (DAYS_PER_MONTH / sub.period_days)
+        base_monthly = original.amount * (DAYS_PER_MONTH / original.period_days)
+        monthly_total += max(monthly, base_monthly)
+        if not all(math.isfinite(value) for value in (monthly, base_monthly, monthly_total)):
+            raise HTTPException(status_code=400, detail="Сумма слишком велика для расчёта итогов подписок.")
+        # Historical dates and amounts remain those of the original source.
+        for payment in original.price_history:
+            month = payment.date[:7]
+            total = historical_totals.get(month, 0.0) + payment.amount
+            if not math.isfinite(total):
+                raise HTTPException(status_code=400, detail="Сумма слишком велика для расчёта истории платежей.")
+            historical_totals[month] = total
+
+
+def _as_submodel(sub: SubscriptionResponse) -> SubModel:
     return SubModel(
-        client_id=row.client_id,
-        merchant_name=row.merchant_name,
-        category=row.category,
-        amount=row.amount,
-        price_history=price_history,
-        period_days=row.period_days,
-        first_payment_date=date.fromisoformat(row.first_payment_date),
-        last_payment_date=date.fromisoformat(row.last_payment_date),
-        next_payment_date=date.fromisoformat(row.next_payment_date),
-        n_payments=row.n_payments,
-        status=row.status,
-        confidence=row.confidence,
-        reasons=json.loads(row.reasons_json),
-        ml_probability=row.ml_probability,
+        client_id=sub.client_id, merchant_name=sub.merchant_name, category=sub.category,
+        amount=sub.amount, price_history=[(date.fromisoformat(p.date), p.amount) for p in sub.price_history],
+        period_days=sub.period_days, first_payment_date=date.fromisoformat(sub.first_payment_date),
+        last_payment_date=date.fromisoformat(sub.last_payment_date),
+        next_payment_date=date.fromisoformat(sub.next_payment_date), n_payments=sub.n_payments,
+        status=sub.status, confidence=sub.confidence, reasons=sub.reasons, ml_probability=sub.ml_probability,
     )
 
 
-def _manual_row_to_submodel(row: ManualSubscription, today: date) -> SubModel:
-    next_date = today + timedelta(days=row.period_days)
-    return SubModel(
-        client_id=row.client_id,
-        merchant_name=row.merchant_name,
-        category=row.category,
-        amount=row.amount,
-        price_history=[(today, row.amount)],
-        period_days=row.period_days,
-        first_payment_date=today,
-        last_payment_date=today,
-        next_payment_date=next_date,
-        n_payments=1,
-        status="active",
-        confidence="high",
-        reasons=["Добавлено вручную"],
-        ml_probability=1.0,
-    )
-
-
-def _visible_submodels(
-    db: Session,
-    client_id: str,
-    today: date,
-    all_flags: dict[str, set[str]],
-) -> list[SubModel]:
-    """Visible (not hidden, not false_positive) subscriptions as SubModel objects."""
-    subs: list[SubModel] = []
-    for row in db.query(SubscriptionCache).filter(
-        SubscriptionCache.client_id == client_id
-    ).all():
-        f = _derive_flags(all_flags.get(row.merchant_name, set()))
-        if f["is_hidden"] or f["is_false_positive"]:
-            continue
-        subs.append(_cache_row_to_submodel(row))
-    for row in db.query(ManualSubscription).filter(
-        ManualSubscription.client_id == client_id
-    ).all():
-        f = _derive_flags(all_flags.get(row.merchant_name, set()))
-        if f["is_hidden"] or f["is_false_positive"]:
-            continue
-        subs.append(_manual_row_to_submodel(row, today))
-    return subs
+def _find_subscription(db: Session, client_id: str, name: str, today: date) -> SubscriptionResponse:
+    _require_client(client_id, db)
+    for sub in _effective_subscriptions(db, client_id, today):
+        if _identity(sub.merchant_name) == _identity(name):
+            return sub
+    raise HTTPException(status_code=404, detail="subscription not found")
 
 
 def _require_client(client_id: str, db: Session) -> None:
@@ -351,27 +424,9 @@ def get_subscriptions(
 ):
     _require_client(client_id, db)
     today = get_simulation_today().date()
-    all_flags = _get_user_flags(db, client_id)
-
-    subs: list[SubscriptionResponse] = []
-
-    for row in db.query(SubscriptionCache).filter(
-        SubscriptionCache.client_id == client_id
-    ).all():
-        flags = _derive_flags(all_flags.get(row.merchant_name, set()))
-        if not include_hidden and (flags["is_hidden"] or flags["is_false_positive"]):
-            continue
-        subs.append(_cache_row_to_response(row, flags, today))
-
-    for row in db.query(ManualSubscription).filter(
-        ManualSubscription.client_id == client_id
-    ).all():
-        flags = _derive_flags(all_flags.get(row.merchant_name, set()))
-        if not include_hidden and (flags["is_hidden"] or flags["is_false_positive"]):
-            continue
-        subs.append(_manual_row_to_response(row, flags, today))
-
-    subs.sort(key=lambda s: s.next_payment_date)
+    subs = _effective_subscriptions(db, client_id, today)
+    if not include_hidden:
+        subs = [s for s in subs if not s.is_hidden and not s.is_false_positive]
     return SubscriptionsListResponse(client_id=client_id, subscriptions=subs)
 
 
@@ -379,9 +434,8 @@ def get_subscriptions(
 def get_analytics(client_id: str, db: Session = Depends(get_db)):
     _require_client(client_id, db)
     today = get_simulation_today().date()
-    all_flags = _get_user_flags(db, client_id)
-
-    visible = _visible_submodels(db, client_id, today, all_flags)
+    effective = _effective_subscriptions(db, client_id, today)
+    visible = [_as_submodel(s) for s in effective if not s.is_hidden and not s.is_false_positive]
     analytics = compute_analytics(client_id, visible)
     delta_rub, delta_text = _compute_monthly_delta(visible, analytics.monthly_total, today)
 
@@ -396,7 +450,7 @@ def get_analytics(client_id: str, db: Session = Depends(get_db)):
                 merchant_name=s.merchant_name,
                 category=s.category,
                 amount=s.amount,
-                monthly_amount=round(s.amount * DAYS_PER_MONTH / max(s.period_days, 1), 2),
+                monthly_amount=round(s.amount * (DAYS_PER_MONTH / max(s.period_days, 1)), 2),
                 status=s.status,
             )
             for s in analytics.top_3
@@ -417,30 +471,10 @@ def get_analytics(client_id: str, db: Session = Depends(get_db)):
 def get_notifications(client_id: str, db: Session = Depends(get_db)):
     _require_client(client_id, db)
     today = get_simulation_today().date()
-    all_flags = _get_user_flags(db, client_id)
-
-    muted: set[str] = set()
-    visible: list[SubModel] = []
-
-    for row in db.query(SubscriptionCache).filter(
-        SubscriptionCache.client_id == client_id
-    ).all():
-        f = _derive_flags(all_flags.get(row.merchant_name, set()))
-        if f["is_hidden"] or f["is_false_positive"]:
-            continue
-        if f["is_muted"]:
-            muted.add(row.merchant_name)
-        visible.append(_cache_row_to_submodel(row))
-
-    for row in db.query(ManualSubscription).filter(
-        ManualSubscription.client_id == client_id
-    ).all():
-        f = _derive_flags(all_flags.get(row.merchant_name, set()))
-        if f["is_hidden"] or f["is_false_positive"]:
-            continue
-        if f["is_muted"]:
-            muted.add(row.merchant_name)
-        visible.append(_manual_row_to_submodel(row, today))
+    effective = [s for s in _effective_subscriptions(db, client_id, today)
+                 if not s.is_hidden and not s.is_false_positive]
+    muted = {s.merchant_name for s in effective if s.is_muted}
+    visible = [_as_submodel(s) for s in effective]
 
     analytics = compute_analytics(client_id, visible)
 
@@ -467,36 +501,18 @@ def post_action(
     if req.action_type not in _VALID_ACTIONS:
         raise HTTPException(status_code=400, detail=f"unknown action_type: {req.action_type}")
 
-    has_cache = db.query(SubscriptionCache).filter(
-        SubscriptionCache.client_id == client_id,
-        SubscriptionCache.merchant_name == req.merchant_name,
-    ).first()
-    has_manual = db.query(ManualSubscription).filter(
-        ManualSubscription.client_id == client_id,
-        ManualSubscription.merchant_name == req.merchant_name,
-    ).first()
-    if not has_cache and not has_manual:
+    key = _identity(req.merchant_name)
+    sources = _effective_subscriptions(db, client_id, get_simulation_today().date())
+    match = next((sub for sub in sources if _identity(sub.merchant_name) == key), None)
+    if match is None:
         raise HTTPException(status_code=400, detail="merchant not found for this client")
-
+    actions = db.query(UserAction).filter_by(client_id=client_id).all()
     if req.action_type in _UNDO_MAP:
-        for forward_action in _UNDO_MAP[req.action_type]:
-            db.query(UserAction).filter(
-                UserAction.client_id == client_id,
-                UserAction.merchant_name == req.merchant_name,
-                UserAction.action_type == forward_action,
-            ).delete()
-    else:
-        exists = db.query(UserAction).filter(
-            UserAction.client_id == client_id,
-            UserAction.merchant_name == req.merchant_name,
-            UserAction.action_type == req.action_type,
-        ).first()
-        if not exists:
-            db.add(UserAction(
-                client_id=client_id,
-                merchant_name=req.merchant_name,
-                action_type=req.action_type,
-            ))
+        for action in actions:
+            if _identity(action.merchant_name) == key and action.action_type in _UNDO_MAP[req.action_type]:
+                db.delete(action)
+    elif not any(_identity(a.merchant_name) == key and a.action_type == req.action_type for a in actions):
+        db.add(UserAction(client_id=client_id, merchant_name=match.merchant_name, action_type=req.action_type))
 
     db.commit()
     return ActionResponse(ok=True)
@@ -512,40 +528,62 @@ def add_manual_subscription(
     req: ManualSubscriptionRequest,
     db: Session = Depends(get_db),
 ):
-    if not req.merchant_name.strip():
-        raise HTTPException(status_code=400, detail="merchant_name cannot be empty")
-    if req.amount <= 0:
-        raise HTTPException(status_code=400, detail="amount must be > 0")
-    if not (1 <= req.period_days <= 366):
-        raise HTTPException(status_code=400, detail="period_days must be 1–366")
-    if req.category not in _VALID_CATEGORIES:
-        raise HTTPException(status_code=400, detail=f"invalid category: {req.category}")
-
+    # BEGIN IMMEDIATE serializes the identity check and insert across SQLite writers.
+    db.execute(text("BEGIN IMMEDIATE"))
     today = get_simulation_today().date()
-
-    existing = db.query(ManualSubscription).filter(
-        ManualSubscription.client_id == client_id,
-        ManualSubscription.merchant_name == req.merchant_name,
-    ).first()
-
-    if existing:
-        existing.amount = req.amount
-        existing.period_days = req.period_days
-        existing.category = req.category
-        row = existing
-    else:
-        row = ManualSubscription(
-            client_id=client_id,
-            merchant_name=req.merchant_name,
-            amount=req.amount,
-            period_days=req.period_days,
-            category=req.category,
-        )
-        db.add(row)
-
+    key = _identity(req.merchant_name)
+    effective = _effective_subscriptions(db, client_id, today)
+    if any(_identity(s.merchant_name) == key for s in effective):
+        db.rollback()
+        return JSONResponse(status_code=409, content={
+            "detail": "Подписка с таким названием уже существует. Измените существующую подписку.",
+            "code": "subscription_exists",
+        })
+    row = ManualSubscription(client_id=client_id, merchant_name=req.merchant_name,
+                             amount=req.amount, period_days=req.period_days, category=req.category,
+                             simulation_base_date=today.isoformat())
+    candidate = _manual_row_to_response(row, _derive_flags(set()), today)
+    _validate_projected_amounts(
+        effective, _effective_subscriptions(db, client_id, today, include_overrides=False), candidate,
+    )
+    db.add(row)
     db.commit()
-    db.refresh(row)
+    return _find_subscription(db, client_id, req.merchant_name, today)
 
-    all_flags = _get_user_flags(db, client_id)
-    flags = _derive_flags(all_flags.get(req.merchant_name, set()))
-    return _manual_row_to_response(row, flags, today)
+
+@app.put("/api/v1/clients/{client_id}/subscriptions/override", response_model=SubscriptionResponse)
+def put_override(client_id: str, req: OverrideRequest, db: Session = Depends(get_db)):
+    today = get_simulation_today().date()
+    db.execute(text("BEGIN IMMEDIATE"))
+    existing = _find_subscription(db, client_id, req.merchant_name, today)
+    candidate = existing.model_copy(update={
+        "amount": req.amount, "period_days": req.period_days, "category": req.category,
+        "next_payment_date": req.next_payment_date,
+    })
+    _validate_projected_amounts(
+        _effective_subscriptions(db, client_id, today),
+        _effective_subscriptions(db, client_id, today, include_overrides=False), candidate,
+    )
+    key = _identity(req.merchant_name)
+    row = db.get(SubscriptionOverride, (client_id, key))
+    if row is None:
+        row = SubscriptionOverride(client_id=client_id, merchant_key=key)
+        db.add(row)
+    row.amount = req.amount
+    row.period_days = req.period_days
+    row.next_payment_date = req.next_payment_date
+    row.category = req.category
+    db.commit()
+    return _find_subscription(db, client_id, req.merchant_name, today)
+
+
+@app.delete("/api/v1/clients/{client_id}/subscriptions/override", response_model=SubscriptionResponse)
+def delete_override(client_id: str, merchant_name: str, db: Session = Depends(get_db)):
+    today = get_simulation_today().date()
+    db.execute(text("BEGIN IMMEDIATE"))
+    _find_subscription(db, client_id, merchant_name, today)
+    row = db.get(SubscriptionOverride, (client_id, _identity(merchant_name)))
+    if row is not None:
+        db.delete(row)
+    db.commit()
+    return _find_subscription(db, client_id, merchant_name, today)
