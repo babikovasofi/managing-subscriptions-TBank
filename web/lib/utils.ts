@@ -35,6 +35,38 @@ export function notifGroupLabel(notifDate: string, simToday: string): string {
   return "Ранее";
 }
 
+const ISO_DATE_LENGTH = 10; // "YYYY-MM-DD"
+const PROBABILITY_MIN = 0;
+const PROBABILITY_MAX = 1;
+const PERCENT_SCALE = 100;
+
+export function formatConfidencePct(probability: number): string {
+  const safe = Number.isFinite(probability) ? probability : PROBABILITY_MIN;
+  const clamped = Math.min(PROBABILITY_MAX, Math.max(PROBABILITY_MIN, safe));
+  return `${Math.round(clamped * PERCENT_SCALE)}%`;
+}
+
+export interface PaymentPoint {
+  date: string;
+  amount: number;
+  daysSincePrev: number | null;
+}
+
+export function paymentIntervals(
+  history: ReadonlyArray<{ date: string; amount: number }>,
+): PaymentPoint[] {
+  const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date));
+  return sorted.map((entry, i) => {
+    const date = entry.date.slice(0, ISO_DATE_LENGTH);
+    const prev = i > 0 ? sorted[i - 1].date.slice(0, ISO_DATE_LENGTH) : null;
+    return {
+      date,
+      amount: entry.amount,
+      daysSincePrev: prev === null ? null : daysUntil(date, prev),
+    };
+  });
+}
+
 export function clientInitials(label: string): string {
   const parts = label.trim().split(/\s+/);
   if (parts.length >= 2) {

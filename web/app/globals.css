@@ -911,6 +911,101 @@ a { color: inherit; }
   color: var(--text-2);
 }
 
+/* ---- "Почему это подписка" card --------------------------- */
+.why__confidence {
+  font-size: var(--tb-fs-body);
+  line-height: var(--tb-lh-body);
+  color: var(--text-2);
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.why__confidence b {
+  font-family: var(--tb-font-numbers);
+  font-size: var(--tb-fs-h3);
+  font-weight: var(--tb-fw-bold);
+  color: var(--text-1);
+}
+.why__confidence-note {
+  font-size: var(--tb-fs-sm);
+  line-height: var(--tb-lh-sm);
+  color: var(--text-3);
+}
+.why__reasons {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.why__reason {
+  position: relative;
+  padding-left: 16px;
+  font-size: var(--tb-fs-body);
+  line-height: var(--tb-lh-body);
+  color: var(--text-1);
+}
+.why__reason::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--tb-radius-pill);
+  background: var(--tb-yellow);
+}
+.why__subtitle {
+  margin: 16px 0 8px;
+  font-size: var(--tb-fs-h3);
+  line-height: var(--tb-lh-h3);
+  font-weight: var(--tb-fw-semibold);
+  color: var(--text-1);
+}
+
+/* ---- Payment timeline ------------------------------------- */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.timeline__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.timeline__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--tb-radius-pill);
+  background: var(--tb-yellow);
+  box-shadow: 0 0 0 3px var(--tb-yellow-tint);
+}
+.timeline__date {
+  flex: 1;
+  font-size: var(--tb-fs-body);
+  line-height: var(--tb-lh-body);
+  color: var(--text-1);
+}
+.timeline__amount {
+  font-family: var(--tb-font-numbers);
+  font-size: var(--tb-fs-body);
+  font-weight: var(--tb-fw-semibold);
+  color: var(--text-1);
+}
+.timeline__gap {
+  margin-left: 4px;
+  padding: 2px 0 2px 16px;
+  border-left: 2px solid var(--border-2);
+  font-size: var(--tb-fs-xs);
+  line-height: var(--tb-lh-xs);
+  color: var(--text-3);
+}
+
 /* ---- "История списаний" card — bar chart ------------------ */
 .history__legend {
   font-size: var(--tb-fs-sm);
