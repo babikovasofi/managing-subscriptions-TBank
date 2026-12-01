@@ -1786,3 +1786,10 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
   .screen::-webkit-scrollbar { display: none; }
   .sheet { max-height: calc(100% - 56px); }
 }
+
+/* Detail screen slides in from the right, like a pushed native screen. */
+.screen--push { animation: screenPush .2s cubic-bezier(.2,.8,.2,1); }
+@keyframes screenPush {
+  from { transform: translateX(16px); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}

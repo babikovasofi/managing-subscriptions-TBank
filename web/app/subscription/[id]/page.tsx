@@ -69,12 +69,12 @@ export default function SubscriptionDetailPage() {
   };
 
   if (error && sub === undefined) {
-    return <div className="screen"><div className="card" role="alert">{error} <button className="btn btn--ghost" onClick={fetchSub}>Повторить</button></div></div>;
+    return <div className="screen screen--push"><div className="card" role="alert">{error} <button className="btn btn--ghost" onClick={fetchSub}>Повторить</button></div></div>;
   }
 
   if (loading && sub === undefined) {
     return (
-      <div className="screen">
+      <div className="screen screen--push">
         <header className="top-bar">
           <button className="icon-button back-button" onClick={() => router.back()}>
             <Icon name="chevron-left" />
@@ -95,7 +95,7 @@ export default function SubscriptionDetailPage() {
 
   if (sub === null) {
     return (
-      <div className="screen">
+      <div className="screen screen--push">
         <header className="top-bar">
           <button className="icon-button back-button" onClick={() => router.back()}>
             <Icon name="chevron-left" />
@@ -163,7 +163,7 @@ export default function SubscriptionDetailPage() {
   const payments = paymentIntervals(sub.price_history);
 
   return (
-    <div className="screen">
+    <div className="screen screen--push">
       {/* Top bar */}
       <header className="top-bar">
         <button className="icon-button back-button" aria-label={editing ? "Вернуться к подписке" : "Назад"} onClick={() => editing ? editRef.current?.requestClose() : router.back()}>
