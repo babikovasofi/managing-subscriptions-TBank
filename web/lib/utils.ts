@@ -38,16 +38,20 @@ export function shortMonthFromYYYYMM(yyyymm: string): string {
 export function daysLabel(days: number): string {
   if (days < 0) return "дата прошла";
   if (days === 0) return "сегодня";
-  if (days === 1) return "через 1 день";
-  if (days >= 2 && days <= 4) return `через ${days} дня`;
-  return `через ${days} дней`;
+  if (days === 1) return "завтра";
+  const mod10 = days % 10;
+  const mod100 = days % 100;
+  const word = mod10 === 1 && mod100 !== 11 ? "день"
+    : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "дня"
+    : "дней";
+  return `через ${days} ${word}`;
 }
 
 export function notifGroupLabel(notifDate: string, simToday: string): string {
   const diff = daysUntil(notifDate, simToday);
   if (diff === 0) return "Сегодня";
   if (diff === -1) return "Вчера";
-  return "Ранее";
+  return formatDateRu(notifDate);
 }
 
 const ISO_DATE_LENGTH = 10; // "YYYY-MM-DD"

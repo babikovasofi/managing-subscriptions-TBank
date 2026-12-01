@@ -176,7 +176,10 @@ export default function SubscriptionDetailPage() {
     other: "Другое",
   };
 
-  const periodLabel = sub.period_days === 7 ? "в неделю" : sub.period_days === 30 ? "в месяц" : `раз в ${sub.period_days} дн.`;
+  // Detected periods drift by a day or two around a calendar week/month.
+  const periodLabel = sub.period_days >= 6 && sub.period_days <= 8 ? "в неделю"
+    : sub.period_days >= 28 && sub.period_days <= 31 ? "в месяц"
+    : `раз в ${sub.period_days} дн.`;
   const nextDate = formatDateRu(sub.next_payment_date);
   const daysLeft = daysUntil(sub.next_payment_date, simulationToday);
 
