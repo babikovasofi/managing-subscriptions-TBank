@@ -1946,3 +1946,8 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
   background: var(--surface-2) !important;
 }
 .category-sheet__list li + li .row::before { display: none; }
+
+/* Light theme: white cards lift off the page with a soft shadow, as in the bank app. */
+[data-theme="light"] :is(.card, .subs, .insight, .actions, .rank-list, .row-list, .donut-card) {
+  box-shadow: 0 4px 24px rgba(0, 0, 0, .06);
+}
