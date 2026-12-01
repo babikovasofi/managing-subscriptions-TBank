@@ -1700,3 +1700,7 @@ body.is-sheet-screen .screen { padding-bottom: env(safe-area-inset-bottom, 0); }
   gap: 8px;
   padding: 0 var(--tb-gutter) max(16px, env(safe-area-inset-bottom));
 }
+
+/* iOS Safari zooms the page when a focused field is smaller than 16px. */
+input, select, textarea,
+.edit-sub input, .edit-sub select { font-size: max(16px, 1em); }
