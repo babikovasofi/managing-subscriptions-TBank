@@ -1805,3 +1805,21 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
 .donut::before { inset: 18px; }
 .donut__center-label { font-size: 9px; }
 .legend__item { gap: 6px; }
+
+/* ---- Reference pass: navigation like the bank app ---------
+   Top bar actions are bare blue glyphs (no chip), active tab is blue. */
+.top-bar .icon-button svg { width: 26px; height: 26px; }
+.top-bar .icon-button {
+  background: transparent;
+  color: var(--text-link);
+  width: 44px; height: 44px;
+}
+@media (hover: hover) { .top-bar .icon-button:hover { background: var(--chip-bg); } }
+.top-bar .icon-button:active { transform: none; opacity: .5; }
+.top-bar .icon-button:disabled { opacity: .35; }
+.top-bar .back-button { justify-content: start; }
+.top-bar .back-button svg { width: 28px; height: 28px; stroke-width: 2.25; }
+.top-bar__center { font-size: 18px; font-weight: var(--tb-fw-black); letter-spacing: -0.3px; }
+
+.tab { font-size: 11px; color: var(--text-3); }
+.tab--active { color: var(--text-link); }
