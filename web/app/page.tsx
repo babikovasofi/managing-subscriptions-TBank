@@ -178,21 +178,21 @@ export default function SubscriptionsPage() {
                     {sub.status === "possibly_unused" && sub.category === "gaming" && (
                       <span className="badge badge--unused sub__badge">Возможно, не используется</span>
                     )}
-                  </div>
-                  <div className="sub__right">
-                    <span className="sub__price">{formatRub(sub.amount)}</span>
                     {sub.status === "price_increased" && (
-                      <span className="badge badge--price">
+                      <span className="badge badge--price sub__badge">
                         <Icon name="arrow-up" size={10} strokeWidth={2.5} />
                         Ранее цена выросла
                       </span>
                     )}
                     {isCurrentTrial(sub.status, sub.next_payment_date, simulationToday) && (
-                      <span className="badge badge--trial">
+                      <span className="badge badge--trial sub__badge">
                         <Icon name="clock" size={10} strokeWidth={2.5} />
                         Пробный
                       </span>
                     )}
+                  </div>
+                  <div className="sub__right">
+                    <span className="sub__price">{formatRub(sub.amount)}</span>
                   </div>
                 </button>
               </li>
