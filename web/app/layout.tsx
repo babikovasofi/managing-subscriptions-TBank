@@ -7,6 +7,8 @@ import { THEME_COLORS } from "@/lib/theme";
 export const metadata: Metadata = {
   title: "Управление подписками",
   description: "Т-Банк — управление подписками",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Подписки" },
+  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 
 // viewportFit: "cover" makes env(safe-area-inset-*) non-zero on iPhone.
