@@ -120,7 +120,7 @@ export default function AnalyticsPage() {
             <div className="donut__center">
               <div
                 className="donut__center-value"
-                style={{ fontSize: "48px", fontWeight: "800", lineHeight: 1 }}
+                style={{ fontSize: "36px", fontWeight: "800", lineHeight: 1 }}
               >
                 {subscriptions.length}
               </div>

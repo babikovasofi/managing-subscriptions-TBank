@@ -1793,3 +1793,15 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
   from { transform: translateX(16px); opacity: 0; }
   to   { transform: none; opacity: 1; }
 }
+
+/* Donut legend must fit a 393px phone: smaller ring, no wrapped amounts. */
+.donut-card { padding: 16px; gap: 16px; }
+.donut { width: 120px; height: 120px; flex-basis: 120px; }
+.legend { min-width: 0; }
+.legend__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend__value { white-space: nowrap; flex: 0 0 auto; }
+.donut-card { gap: 14px; }
+.donut { width: 112px; height: 112px; flex-basis: 112px; }
+.donut::before { inset: 18px; }
+.donut__center-label { font-size: 9px; }
+.legend__item { gap: 6px; }
