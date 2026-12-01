@@ -8,6 +8,7 @@ import { useClient } from "@/lib/ClientContext";
 import { EditSubscription, type EditSubscriptionHandle } from "./EditSubscription";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { Icon } from "@/components/ui/Icon";
+import { useConfirm } from "@/components/ui/ConfirmSheet";
 import {
   formatRub,
   formatDateRu,
@@ -29,6 +30,7 @@ export default function SubscriptionDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const editRef = useRef<EditSubscriptionHandle>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  const { confirm, sheet: confirmSheet } = useConfirm();
 
   const closeEdit = () => {
     setEditing(false);
@@ -392,9 +394,14 @@ export default function SubscriptionDetailPage() {
             className="action action--destructive"
             style={{ width: "100%", background: "none", border: "none", textAlign: "left" }}
             onClick={() => {
-              if (window.confirm("Пометить как ошибочно определённую?")) {
-                handleAction("mark_false_positive").then(() => router.push("/")).catch(() => {});
-              }
+              void confirm({
+                title: "Это не подписка?",
+                text: "Уберём платёж из списка и из суммы за месяц.",
+                confirmLabel: "Убрать из подписок",
+                destructive: true,
+              }).then((ok) => {
+                if (ok) handleAction("mark_false_positive").then(() => router.push("/")).catch(() => {});
+              });
             }}
           >
             <div className="action__body">
@@ -411,9 +418,14 @@ export default function SubscriptionDetailPage() {
             className="action action--destructive"
             style={{ width: "100%", background: "none", border: "none", textAlign: "left" }}
             onClick={() => {
-              if (window.confirm("Скрыть подписку?")) {
-                handleAction("hide").then(() => router.push("/")).catch(() => {});
-              }
+              void confirm({
+                title: "Скрыть подписку?",
+                text: "Она пропадёт из списка и суммы за месяц. Списания у сервиса при этом не отменяются.",
+                confirmLabel: "Скрыть",
+                destructive: true,
+              }).then((ok) => {
+                if (ok) handleAction("hide").then(() => router.push("/")).catch(() => {});
+              });
             }}
           >
             <div className="action__body">
@@ -429,6 +441,7 @@ export default function SubscriptionDetailPage() {
 
       <div className="detail-bottom-pad" />
       </>}
+      {confirmSheet}
     </div>
   );
 }

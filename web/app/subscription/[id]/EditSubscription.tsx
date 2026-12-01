@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Form
 import { resetSubscriptionOverride, saveSubscriptionOverride } from "@/lib/api";
 import type { SubscriptionCategory, SubscriptionResponse } from "@/lib/types";
 import { amountError } from "@/lib/validation";
+import { useConfirm } from "@/components/ui/ConfirmSheet";
 
 const CATEGORIES: { value: SubscriptionCategory; label: string }[] = [
   { value: "streaming_video", label: "Видеостриминг" },
@@ -55,9 +56,19 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
   changedRef.current = changed;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const { confirm, sheet: confirmSheet } = useConfirm();
+  const confirmRef = useRef(confirm);
+  confirmRef.current = confirm;
 
-  function confirmDiscard(action = "Выйти без сохранения?") {
-    return changedRef.current.length === 0 || window.confirm(`${action}\nИзменены: ${changedRef.current.join(", ")}.`);
+  function confirmDiscard(title = "Выйти без сохранения?", confirmLabel = "Не сохранять"): Promise<boolean> {
+    if (changedRef.current.length === 0) return Promise.resolve(true);
+    return confirmRef.current({
+      title,
+      text: `Изменены: ${changedRef.current.join(", ").toLowerCase()}.`,
+      confirmLabel,
+      cancelLabel: "Продолжить правку",
+      destructive: true,
+    });
   }
 
   function finish(callback: () => void) {
@@ -92,14 +103,23 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
       }
       if (!historyGuard.current) return;
       historyGuard.current = false;
-      if (pending.current || !confirmDiscard()) {
+      const restoreGuard = () => {
         window.history.pushState(null, "", window.location.href);
         historyGuard.current = true;
+      };
+      if (pending.current) {
+        restoreGuard();
         return;
       }
-      leaving.current = true;
-      onCloseRef.current();
-      window.history.back();
+      void confirmDiscard().then((ok) => {
+        if (!ok) {
+          restoreGuard();
+          return;
+        }
+        leaving.current = true;
+        onCloseRef.current();
+        window.history.back();
+      });
     };
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!leaving.current && (changedRef.current.length > 0 || pending.current)) {
@@ -112,14 +132,14 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
       const target = event.target;
       const link = target instanceof Element ? target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || link.target && link.target !== "_self" || link.hasAttribute("download") || link.href === window.location.href) return;
-      if (pending.current || !confirmDiscard()) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      } else if (historyGuard.current) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        finish(() => window.location.assign(link.href));
-      }
+      if (!pending.current && changedRef.current.length === 0 && !historyGuard.current) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (pending.current) return;
+      const href = link.href;
+      void confirmDiscard().then((ok) => {
+        if (ok) finish(() => window.location.assign(href));
+      });
     };
     window.addEventListener("popstate", onPopState);
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -133,7 +153,9 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
 
   function requestClose() {
     if (pending.current) return;
-    if (confirmDiscard()) finish(onClose);
+    void confirmDiscard().then((ok) => {
+      if (ok) finish(onClose);
+    });
   }
 
   useImperativeHandle(ref, () => ({ requestClose }));
@@ -194,9 +216,10 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
         <div className="edit-sub__buttons">
           <button type="submit" className="btn btn--md btn--primary" disabled={busy}>{busy ? "Сохранение..." : "Сохранить"}</button>
           <button type="button" className="btn btn--md btn--secondary" disabled={busy} onClick={requestClose}>Отмена</button>
-          {sub.is_edited && <button type="button" className="btn btn--md btn--ghost" disabled={busy} onClick={() => { if (confirmDiscard("Сбросить исправления и потерять несохранённые изменения?")) void run(() => resetSubscriptionOverride(sub.client_id, sub.merchant_name)); }}>Сбросить исправления</button>}
+          {sub.is_edited && <button type="button" className="btn btn--md btn--ghost" disabled={busy} onClick={() => { void confirmDiscard("Сбросить исправления?", "Сбросить").then((ok) => { if (ok) void run(() => resetSubscriptionOverride(sub.client_id, sub.merchant_name)); }); }}>Сбросить исправления</button>}
         </div>
       </form>
+      {confirmSheet}
     </section>
   );
 });

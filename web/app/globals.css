@@ -1683,3 +1683,20 @@ body.is-sheet-screen .screen { padding-bottom: env(safe-area-inset-bottom, 0); }
 
 .field--invalid { border-bottom-color: var(--tb-negative); }
 .field__error { margin-top: 6px; font-size: var(--tb-fs-sm); color: var(--tb-negative); }
+
+/* ---- Confirm sheet (instead of the system confirm dialog) - */
+.btn--danger { background: var(--tb-negative); color: #FFFFFF; }
+.confirm-sheet__body { padding: 4px var(--tb-gutter) 20px; }
+.confirm-sheet__title {
+  margin: 0;
+  font-size: var(--tb-fs-h1);
+  font-weight: var(--tb-fw-bold);
+  color: var(--text-1);
+  letter-spacing: -0.3px;
+}
+.confirm-sheet__text { margin: 8px 0 0; font-size: var(--tb-fs-body); color: var(--text-2); line-height: 1.4; }
+.confirm-sheet__buttons {
+  display: grid;
+  gap: 8px;
+  padding: 0 var(--tb-gutter) max(16px, env(safe-area-inset-bottom));
+}
