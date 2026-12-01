@@ -1959,3 +1959,17 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
 [data-theme="light"] :is(.card, .subs, .insight, .actions, .rank-list, .row-list, .donut-card) {
   box-shadow: 0 4px 24px rgba(0, 0, 0, .06);
 }
+
+/* iOS Safari gives date inputs a native min-width and centers the value:
+   make the date field match the other .edit-sub fields. */
+.edit-sub input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+.edit-sub input[type="date"]::-webkit-date-and-time-value { text-align: left; }
