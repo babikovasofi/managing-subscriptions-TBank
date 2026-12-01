@@ -13,7 +13,7 @@ CLI:
 import math
 import sys
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from ml.pipeline.schema import Subscription
 from ml.pipeline.time_utils import get_simulation_today
@@ -45,7 +45,8 @@ def _fmt_date(d: date) -> str:
 
 def format_money(amount: float) -> str:
     """Format rubles to kopecks, omitting the decimal part for whole rubles."""
-    value = f"{amount:.2f}"
+    # Thousands are separated by a no-break space, as in the UI: «5 041,88».
+    value = f"{amount:,.2f}".replace(",", "\u00a0")
     if value.endswith(".00"):
         return value[:-3]
     return value.replace(".", ",")
@@ -73,6 +74,26 @@ def _price_increase_amounts(sub: Subscription) -> tuple[float, float]:
     if len(amounts) >= 6:
         return _historical_median(amounts[:3]), _historical_median(amounts[-3:])
     return _historical_median(amounts[:-1]), amounts[-1]
+
+
+# A trial reminder is sent this many days before the first full charge.
+TRIAL_REMINDER_LEAD_DAYS = 7
+
+
+def _as_date(value: date | str) -> date:
+    return date.fromisoformat(value) if isinstance(value, str) else value
+
+
+def _price_increase_date(sub: Subscription, old: float, new: float, today: date) -> date:
+    """Date of the first payment of the final run of increased prices (when the user saw it)."""
+    threshold = (old + new) / 2
+    history = [(_as_date(d), amt) for d, amt in sub.price_history]
+    increase_from = history[-1][0]
+    for d, amt in reversed(history):
+        if amt < threshold:
+            break
+        increase_from = d
+    return min(increase_from, today)
 
 
 # ── output dataclasses ────────────────────────────────────────────────────────
@@ -145,8 +166,9 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
 
     for s in subs:
         if s.status == "trial_ending" and 0 <= (s.next_payment_date - today).days <= 7:
+            trial_reminder = s.next_payment_date - timedelta(days=TRIAL_REMINDER_LEAD_DAYS)
             notifications.append(Notification(
-                date=today,
+                date=min(today, max(trial_reminder, _as_date(s.price_history[-1][0]) if s.price_history else trial_reminder)),
                 text=(
                     f"Пробный период «{s.merchant_name}» заканчивается — "
                     f"первое полное списание {format_money(s.amount)} ₽ ожидается {_fmt_date(s.next_payment_date)}."
@@ -159,7 +181,7 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
         if s.status == "price_increased" and len(s.price_history) >= 2:
             old, new = _price_increase_amounts(s)
             notifications.append(Notification(
-                date=today,
+                date=_price_increase_date(s, old, new, today),
                 text=f"Стоимость «{s.merchant_name}» выросла с {format_money(old)} ₽ до {format_money(new)} ₽.",
                 type="price_increased",
                 merchant_name=s.merchant_name,
@@ -167,8 +189,9 @@ def compute_analytics(client_id: str, subscriptions: list[Subscription]) -> Clie
 
     # Summary — always last
     if subs:
+        # Monthly digest, sent on the first day of the month.
         notifications.append(Notification(
-            date=today,
+            date=today.replace(day=1),
             text=(
                 f"Вы платите за {len(subs)} {_sub_plural(len(subs))}, "
                 f"общая сумма — {format_money(monthly_total)} ₽/мес."

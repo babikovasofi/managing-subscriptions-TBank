@@ -13,7 +13,7 @@ HISTORY_MONTHS: int = 12
 
 # === Фиксированная дата "сегодня" в датасете ===
 # Всё, что позже этой даты, не должно попасть в датасет.
-SIMULATION_TODAY: datetime = datetime(2026, 5, 22)
+SIMULATION_TODAY: datetime = datetime(2026, 12, 2)  # день защиты: даты в демо совпадают с реальными
 
 # === Пути ===
 _REPO_ROOT = Path(__file__).parent.parent.parent
