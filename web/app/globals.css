@@ -316,7 +316,7 @@ a { color: inherit; }
   min-height: 44px;             /* tap target */
   transition: background .15s ease;
 }
-.client-switcher:hover { background: var(--chip-bg-active); }
+@media (hover: hover) { .client-switcher:hover { background: var(--chip-bg-active); } }
 .client-switcher__avatar {
   width: 36px; height: 36px;
   border-radius: 999px;
@@ -346,7 +346,7 @@ a { color: inherit; }
   text-decoration: none;
   transition: background .15s ease, transform .25s ease;
 }
-.icon-button:hover { background: var(--chip-bg-active); }
+@media (hover: hover) { .icon-button:hover { background: var(--chip-bg-active); } }
 .icon-button:active { transform: scale(.94); }
 .icon-button svg { width: 22px; height: 22px; }
 
@@ -413,14 +413,14 @@ a { color: inherit; }
   background: var(--tb-yellow);
   color: var(--text-on-yellow);
 }
-.btn--primary:hover  { background: var(--tb-yellow-hover); }
+@media (hover: hover) { .btn--primary:hover  { background: var(--tb-yellow-hover); } }
 .btn--primary:active { background: var(--tb-yellow-pressed); }
 
 .btn--secondary {
   background: var(--chip-bg);
   color: var(--text-1);
 }
-.btn--secondary:hover { background: var(--chip-bg-active); }
+@media (hover: hover) { .btn--secondary:hover { background: var(--chip-bg-active); } }
 
 .btn--ghost {
   background: transparent;
@@ -600,7 +600,7 @@ a { color: inherit; }
   min-height: 56px;
   transition: background .15s ease;
 }
-.row:hover { background: var(--surface-3); }
+@media (hover: hover) { .row:hover { background: var(--surface-3); } }
 .row + .row::before {
   content: "";
   position: absolute;
@@ -639,7 +639,7 @@ a { color: inherit; }
 .row--destructive .row__title,
 .row--destructive .row__icon { color: var(--tb-negative); }
 .row--destructive .row__icon { background: var(--tb-negative-bg); }
-.row--destructive:hover { background: var(--tb-negative-bg); }
+@media (hover: hover) { .row--destructive:hover { background: var(--tb-negative-bg); } }
 
 /* ============================================================
    SECTION: subscriptions.css — экран «Подписки» (список)
@@ -729,7 +729,7 @@ a { color: inherit; }
   text-decoration: none;
   transition: background .15s ease;
 }
-.insight__cta:hover  { background: var(--tb-yellow-hover); color: var(--text-on-yellow); }
+@media (hover: hover) { .insight__cta:hover  { background: var(--tb-yellow-hover); color: var(--text-on-yellow); } }
 .insight__cta:active { background: var(--tb-yellow-pressed); }
 .insight__cta:visited { color: var(--text-on-yellow); }
 .insight__cta svg { width: 14px; height: 14px; flex: 0 0 14px; display: block; }
@@ -754,7 +754,7 @@ a { color: inherit; }
   color: inherit;
   text-decoration: none;
 }
-.sub:hover { background: var(--surface-3); }
+@media (hover: hover) { .sub:hover { background: var(--surface-3); } }
 .sub + .sub::before {
   content: "";
   position: absolute;
@@ -1112,7 +1112,7 @@ a { color: inherit; }
   color: var(--text-1);
   text-decoration: none;
 }
-.action:hover { background: var(--surface-3); }
+@media (hover: hover) { .action:hover { background: var(--surface-3); } }
 .action + .action::before {
   content: "";
   position: absolute;
@@ -1393,7 +1393,7 @@ a { color: inherit; }
   transition: background .15s ease;
   cursor: pointer;
 }
-.notif:hover { background: var(--surface-3); }
+@media (hover: hover) { .notif:hover { background: var(--surface-3); } }
 
 .notif__dot {
   width: 8px;
@@ -1704,3 +1704,24 @@ body.is-sheet-screen .screen { padding-bottom: env(safe-area-inset-bottom, 0); }
 /* iOS Safari zooms the page when a focused field is smaller than 16px. */
 input, select, textarea,
 .edit-sub input, .edit-sub select { font-size: max(16px, 1em); }
+
+/* ---- Touch behaviour: feel like an app, not a web page ---- */
+html { -webkit-tap-highlight-color: transparent; }
+body { overscroll-behavior-y: none; }
+button, a, .row, .sub, .tab, .notif, .rank, .action {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sub:active, .row:active, .notif:active, .rank:active, .action:active { background: var(--surface-3); }
+.btn { transition: background .15s ease, color .15s ease, transform .1s ease; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .btn:active, .icon-button:active { transform: none; }
+}
