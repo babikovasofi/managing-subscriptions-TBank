@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { SubscriptionCategory } from "@/lib/types";
 import { CategoryIcon } from "./CategoryIcon";
 import { Icon } from "./Icon";
+import { useSheetDrag } from "./useSheetDrag";
 
 export const CATEGORY_OPTIONS: { value: SubscriptionCategory; label: string }[] = [
   { value: "streaming_video", label: "Видеостриминг" },
@@ -29,6 +30,7 @@ export function CategorySheet({ value, onSelect, onClose }: {
   onClose: () => void;
 }) {
   const selectedRef = useRef<HTMLButtonElement>(null);
+  const dragHandlers = useSheetDrag(onClose);
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -46,7 +48,7 @@ export function CategorySheet({ value, onSelect, onClose }: {
   return createPortal(
     <>
       <div className="sheet-backdrop" onClick={onClose} />
-      <div className="sheet category-sheet" role="dialog" aria-modal="true" aria-labelledby="category-sheet-title">
+      <div {...dragHandlers} className="sheet category-sheet" role="dialog" aria-modal="true" aria-labelledby="category-sheet-title">
         <div className="sheet__grabber" />
         <div className="sheet__header">
           <div className="sheet__title" id="category-sheet-title">Категория</div>

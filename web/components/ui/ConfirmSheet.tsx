@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSheetDrag } from "./useSheetDrag";
 
 export interface ConfirmOptions {
   title: string;
@@ -26,6 +27,7 @@ export function ConfirmSheet({
   onCancel,
 }: ConfirmSheetProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const dragHandlers = useSheetDrag(onCancel);
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -43,7 +45,7 @@ export function ConfirmSheet({
   return createPortal(
     <>
       <div className="sheet-backdrop" onClick={onCancel} />
-      <div className="sheet confirm-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-sheet-title" aria-describedby={text ? "confirm-sheet-text" : undefined}>
+      <div {...dragHandlers} className="sheet confirm-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-sheet-title" aria-describedby={text ? "confirm-sheet-text" : undefined}>
         <div className="sheet__grabber" />
         <div className="confirm-sheet__body">
           <h2 className="confirm-sheet__title" id="confirm-sheet-title">{title}</h2>

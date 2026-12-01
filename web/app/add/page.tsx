@@ -8,6 +8,7 @@ import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatRub } from "@/lib/utils";
 import { Icon } from "@/components/ui/Icon";
+import { useSheetDrag } from "@/components/ui/useSheetDrag";
 import { CategorySheet, categoryLabel as labelFor } from "@/components/ui/CategorySheet";
 import { amountError, nameError } from "@/lib/validation";
 
@@ -53,6 +54,8 @@ export default function AddPage() {
   }, [clientId]);
 
   const categoryLabel = labelFor(category);
+  const closeSheet = useCallback(() => router.push("/"), [router]);
+  const dragHandlers = useSheetDrag(closeSheet);
   const closeCategoryPicker = useCallback(() => setShowCategoryPicker(false), []);
 
   const handleSubmit = async () => {
@@ -99,7 +102,7 @@ export default function AddPage() {
       <div className="sheet-backdrop" onClick={() => router.push("/")} />
 
       {/* Sheet */}
-      <div className="sheet">
+      <div className="sheet" {...dragHandlers}>
         <div className="sheet__grabber" />
         <div className="sheet__header">
           <div className="sheet__title">Добавить подписку</div>
