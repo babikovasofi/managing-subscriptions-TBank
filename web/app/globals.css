@@ -1752,9 +1752,17 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
 .edit-sub .field--picker { width: 100%; border: 0; background: var(--surface-2); border-radius: var(--tb-radius-md); padding: 10px 12px; text-align: left; color: inherit; font: inherit; }
 .sub__badge { margin-top: 6px; }
 
-/* Sheets are dragged down to dismiss; only their lists scroll natively. */
-.sheet { touch-action: none; }
-.sheet__body, .category-sheet__list { touch-action: pan-y; }
+/* Sheets are dragged down by their grabber/header. touch-action is limited to these
+   handles: on an ancestor it can block native scrolling of the lists in iOS Safari. */
+.sheet__grabber, .sheet__header, .confirm-sheet { touch-action: none; }
+.sheet__body, .category-sheet__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
 
 /* ---- Laptop / projector: show the app inside a phone frame ----
    body becomes the device; transform makes it the containing block for the
