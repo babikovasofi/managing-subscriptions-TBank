@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getAnalytics, getSubscriptions } from "@/lib/api";
 import type { SubscriptionResponse } from "@/lib/types";
@@ -65,8 +66,6 @@ export default function SubscriptionsPage() {
 
   const topBar = (
     <header className="top-bar">
-      <div className="top-bar__spacer" />
-      <div className="top-bar__center">Подписки</div>
       <button
         className="icon-button theme-toggle"
         onClick={handleThemeToggle}
@@ -75,6 +74,10 @@ export default function SubscriptionsPage() {
         <Icon name="moon" className="moon" />
         <Icon name="sun" className="sun" />
       </button>
+      <div className="top-bar__center">Подписки</div>
+      <Link href="/add" className="icon-button" aria-label="Добавить подписку">
+        <Icon name="plus" />
+      </Link>
     </header>
   );
 

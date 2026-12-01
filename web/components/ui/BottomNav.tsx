@@ -9,14 +9,12 @@ interface TabDef {
   href: string;
   label: string;
   icon: IconName;
-  isAdd?: boolean;
 }
 
 const TABS: TabDef[] = [
   { href: "/",              label: "Подписки",    icon: "credit-card" },
   { href: "/analytics",     label: "Аналитика",   icon: "chart-column" },
   { href: "/notifications", label: "Уведомления", icon: "bell" },
-  { href: "/add",           label: "Добавить",    icon: "plus", isAdd: true },
 ];
 
 export function BottomNav() {
@@ -24,12 +22,12 @@ export function BottomNav() {
 
   return (
     <nav className="tabbar">
-      {TABS.map(({ href, label, icon, isAdd }) => {
+      {TABS.map(({ href, label, icon }) => {
         const active = pathname === href;
-        const tabClass = `tab${active ? " tab--active" : ""}${isAdd ? " tab--add" : ""}`;
+        const tabClass = `tab${active ? " tab--active" : ""}`;
         return (
           <Link key={href} href={href} className={tabClass}>
-            <Icon name={icon} size={26} strokeWidth={isAdd ? 2.5 : active ? 2.25 : 1.75} />
+            <Icon name={icon} size={26} strokeWidth={active ? 2.25 : 1.75} />
             <span>{label}</span>
           </Link>
         );
