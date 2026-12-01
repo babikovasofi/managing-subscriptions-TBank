@@ -117,9 +117,11 @@ def detect_price_increase(
     if not (is_pct or is_rub):
         return False, "high", []
 
+    # Shown numbers: early median → latest payment (detection above still uses medians).
+    latest = amounts[-1]
     reasons = [
-        f"Цена выросла с {median_old:.0f} ₽ до {median_new:.0f} ₽ "
-        f"(+{diff:.0f} ₽, +{pct * 100:.0f}%)",
+        f"Цена выросла с {median_old:.0f} ₽ до {latest:.0f} ₽ "
+        f"(+{latest - median_old:.0f} ₽, +{(latest / median_old - 1) * 100:.0f}%)",
     ]
     return True, "high", reasons
 

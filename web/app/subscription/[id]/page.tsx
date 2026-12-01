@@ -19,6 +19,7 @@ import {
   formatConfidencePct,
   paymentIntervals,
   isCurrentTrial,
+  median,
 } from "@/lib/utils";
 
 export default function SubscriptionDetailPage() {
@@ -154,14 +155,12 @@ export default function SubscriptionDetailPage() {
   }));
 
   // Price increase info
+  // Same rule as the API reasons and notifications: median of the early payments
+  // (first 3 when there are 6+, otherwise all but the latest) → latest payment.
   let oldPrice: number | null = null;
-  if (sub.status === "price_increased" && sub.price_history.length > 0) {
-    for (const e of sortedHistory) {
-      if (e.amount < newPrice * 0.97) {
-        oldPrice = e.amount;
-        break;
-      }
-    }
+  if (sub.status === "price_increased" && sortedHistory.length >= 2) {
+    const amounts = sortedHistory.map((e) => e.amount);
+    oldPrice = median(amounts.length >= 6 ? amounts.slice(0, 3) : amounts.slice(0, -1));
   }
 
   const categoryLabel: Record<string, string> = {

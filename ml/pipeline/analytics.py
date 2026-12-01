@@ -69,11 +69,14 @@ def _historical_median(amounts: list[float]) -> float:
 
 
 def _price_increase_amounts(sub: Subscription) -> tuple[float, float]:
-    """Return (old_median, new_median), mirroring detect_price_increase logic."""
+    """Return (old price, new price) shown to the user.
+
+    Old price is the median of the early payments (as in detect_price_increase);
+    new price is the latest actual payment, the same number the detail screen shows.
+    """
     amounts = [amt for _, amt in sub.price_history]
-    if len(amounts) >= 6:
-        return _historical_median(amounts[:3]), _historical_median(amounts[-3:])
-    return _historical_median(amounts[:-1]), amounts[-1]
+    old = _historical_median(amounts[:3]) if len(amounts) >= 6 else _historical_median(amounts[:-1])
+    return old, amounts[-1]
 
 
 # A trial reminder is sent this many days before the first full charge.

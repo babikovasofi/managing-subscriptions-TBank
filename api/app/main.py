@@ -205,13 +205,15 @@ def _historical_reasons(row: SubscriptionCache, history: list[dict]) -> list[str
     result = []
     for reason in reasons:
         if row.status == "price_increased" and len(amounts) >= 2:
-            match = re.fullmatch(r"Цена выросла с .+? ₽ до .+? ₽ \(\+.+? ₽, (\+.+?%)\)", reason)
+            match = re.fullmatch(r"Цена выросла с .+? ₽ до .+? ₽ \(\+.+? ₽, \+.+?%\)", reason)
             if match:
-                # Same historical median selection as the original classifier.
+                # Old price: classifier's median of early payments; new price: latest payment,
+                # so reasons, notifications and the detail screen show the same numbers.
                 old = _historical_median(amounts[:3] if len(amounts) >= 6 else amounts[:-1])
-                new = _historical_median(amounts[-3:]) if len(amounts) >= 6 else amounts[-1]
+                new = amounts[-1]
+                pct = round((new / old - 1) * 100) if old > 0 else 0
                 reason = (f"Цена выросла с {format_money(old)} ₽ до {format_money(new)} ₽ "
-                          f"(+{format_money(new - old)} ₽, {match.group(1)})")
+                          f"(+{format_money(new - old)} ₽, +{pct}%)")
         elif row.status == "trial_ending" and amounts:
             if re.fullmatch(r"Обнаружен пробный период: последнее списание составило .+? ₽", reason):
                 reason = f"Обнаружен пробный период: последнее списание составило {format_money(amounts[-1])} ₽"
