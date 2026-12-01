@@ -7,6 +7,7 @@ import type { SubscriptionCategory, ManualSubscriptionRequest } from "@/lib/type
 import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatRub } from "@/lib/utils";
+import { Icon } from "@/components/ui/Icon";
 
 const ALL_CATEGORIES: { value: SubscriptionCategory; label: string }[] = [
   { value: "streaming_video", label: "Видеостриминг" },
@@ -118,9 +119,7 @@ export default function AddPage() {
         <div className="sheet__header">
           <div className="sheet__title">Добавить подписку</div>
           <button className="sheet__close" onClick={() => router.push("/")} aria-label="Закрыть">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M3 3l10 10M13 3L3 13"/>
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         </div>
 
@@ -188,9 +187,7 @@ export default function AddPage() {
               <div className="field__value">{categoryLabel}</div>
             </div>
             <span className="field__chev">
-              <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M1 1l5 5-5 5"/>
-              </svg>
+              <Icon name="chevron-right" size={16} strokeWidth={1.75} />
             </span>
           </button>
 

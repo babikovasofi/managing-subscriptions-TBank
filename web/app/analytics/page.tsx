@@ -11,6 +11,7 @@ import type {
 import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatRub, isCurrentTrial, unroundedMonthlyAmount } from "@/lib/utils";
+import { Icon } from "@/components/ui/Icon";
 
 const CAT_COLORS: Record<SubscriptionCategory, string> = {
   streaming_video: "#FFDD2D",
@@ -183,9 +184,7 @@ export default function AnalyticsPage() {
           <div className="save-insight">
             <div className="save-insight__head">
               <div className="cat-icon cat-icon--sm cat-icon--summary">
-                <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="9 2 11.09 7.26 17 7.27 12.5 10.73 14.18 16 9 12.77 3.82 16 5.5 10.73 1 7.27 6.91 7.26 9 2"/>
-                </svg>
+                <Icon name="star" size={18} />
               </div>
               <div>
                 <div className="save-insight__amount">{formatRub(analytics.potential_savings)}</div>

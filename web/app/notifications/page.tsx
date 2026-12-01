@@ -6,6 +6,7 @@ import { getNotifications } from "@/lib/api";
 import type { Notification, NotificationType } from "@/lib/types";
 import { useClient } from "@/lib/ClientContext";
 import { daysUntil, notifGroupLabel } from "@/lib/utils";
+import { Icon } from "@/components/ui/Icon";
 
 const GROUP_ORDER = ["Сегодня", "Вчера", "Ранее"] as const;
 
@@ -24,31 +25,16 @@ function NotifIcon({ type }: { type: NotificationType }) {
       style={{ background: bg, color }}
     >
       {type === "price_increased" && (
-        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 14V4M5 8l4-4 4 4"/>
-        </svg>
+        <Icon name="arrow-up" size={18} />
       )}
       {type === "trial_ending" && (
-        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="9" cy="9" r="7"/>
-          <polyline points="9 5 9 9 12 11"/>
-        </svg>
+        <Icon name="clock" size={18} />
       )}
       {type === "upcoming_payment" && (
-        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="3" width="14" height="13" rx="2"/>
-          <line x1="2" y1="7" x2="16" y2="7"/>
-          <line x1="6" y1="1" x2="6" y2="4"/>
-          <line x1="12" y1="1" x2="12" y2="4"/>
-        </svg>
+        <Icon name="calendar" size={18} />
       )}
       {type === "summary" && (
-        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="3" y1="13" x2="15" y2="13"/>
-          <rect x="4" y="8" width="3" height="5" rx="1"/>
-          <rect x="8" y="4" width="3" height="9" rx="1"/>
-          <rect x="12" y="6" width="3" height="7" rx="1"/>
-        </svg>
+        <Icon name="chart-column" size={18} />
       )}
     </div>
   );

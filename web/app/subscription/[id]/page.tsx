@@ -7,6 +7,7 @@ import type { SubscriptionResponse } from "@/lib/types";
 import { useClient } from "@/lib/ClientContext";
 import { EditSubscription, type EditSubscriptionHandle } from "./EditSubscription";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
+import { Icon } from "@/components/ui/Icon";
 import {
   formatRub,
   formatDateRu,
@@ -73,9 +74,7 @@ export default function SubscriptionDetailPage() {
       <div className="screen">
         <header className="top-bar">
           <button className="icon-button back-button" onClick={() => router.back()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 18l-6-6 6-6"/>
-            </svg>
+            <Icon name="chevron-left" />
           </button>
           <div className="top-bar__center">Подписка</div>
           <div className="top-bar__spacer" />
@@ -92,9 +91,7 @@ export default function SubscriptionDetailPage() {
       <div className="screen">
         <header className="top-bar">
           <button className="icon-button back-button" onClick={() => router.back()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 18l-6-6 6-6"/>
-            </svg>
+            <Icon name="chevron-left" />
           </button>
           <div className="top-bar__center">Подписка</div>
           <div className="top-bar__spacer" />
@@ -163,13 +160,11 @@ export default function SubscriptionDetailPage() {
       {/* Top bar */}
       <header className="top-bar">
         <button className="icon-button back-button" aria-label={editing ? "Вернуться к подписке" : "Назад"} onClick={() => editing ? editRef.current?.requestClose() : router.back()}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 18l-6-6 6-6"/>
-          </svg>
+          <Icon name="chevron-left" />
         </button>
         <div className="top-bar__center">{sub.merchant_name}</div>
         <button ref={editButtonRef} className="icon-button" aria-label="Исправить подписку" aria-expanded={editing} onClick={() => setEditing(true)} disabled={editing}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+          <Icon name="pencil" />
         </button>
       </header>
 
@@ -192,9 +187,7 @@ export default function SubscriptionDetailPage() {
           </div>
           {sub.status === "price_increased" && (
             <span className="badge badge--price badge--lg">
-              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 9V3M3 6l3-3 3 3"/>
-              </svg>
+              <Icon name="arrow-up" size={12} strokeWidth={2.5} />
               Цена выросла
             </span>
           )}
@@ -209,12 +202,7 @@ export default function SubscriptionDetailPage() {
         </div>
         <div className="detail-hero__sub">Сумма следующего списания{sub.is_edited ? " · исправлено вами" : ""}</div>
         <div className="detail-hero__next">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="1" y="2" width="12" height="11" rx="2"/>
-            <line x1="1" y1="5" x2="13" y2="5"/>
-            <line x1="4" y1="1" x2="4" y2="3"/>
-            <line x1="10" y1="1" x2="10" y2="3"/>
-          </svg>
+          <Icon name="calendar" size={14} strokeWidth={1.75} />
           Следующее списание <b>{nextDate}</b> — {daysLabel(daysLeft)}
         </div>
       </div>
@@ -229,9 +217,7 @@ export default function SubscriptionDetailPage() {
             <div className="explain__delta">
               <span className="explain__old">{formatRub(oldPrice)}</span>
               <span className="explain__arrow">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 8h10M9 4l4 4-4 4"/>
-                </svg>
+                <Icon name="arrow-right" size={16} />
               </span>
               <span className="explain__new">{formatRub(newPrice)}</span>
               <span className="explain__delta-badge">
@@ -345,9 +331,7 @@ export default function SubscriptionDetailPage() {
             onClick={() => void handleAction(sub.is_important ? "unmark_important" : "mark_important").catch(() => {})}
           >
             <div className="cat-icon cat-icon--sm cat-icon--info">
-              <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="9 2 11.09 7.26 17 7.27 12.5 10.73 14.18 16 9 12.77 3.82 16 5.5 10.73 1 7.27 6.91 7.26 9 2"/>
-              </svg>
+              <Icon name="star" size={18} />
             </div>
             <div className="action__body">
               <div className="action__title">
@@ -376,10 +360,7 @@ export default function SubscriptionDetailPage() {
             onClick={() => void handleAction(sub.is_muted ? "unmute_notifications" : "mute_notifications").catch(() => {})}
           >
             <div className="cat-icon cat-icon--sm cat-icon--cloud">
-              <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 10a5 5 0 0 0-10 0c0 5-2 7-2 7h14s-2-2-2-7"/>
-                <path d="M10.73 16a2 2 0 0 1-3.46 0"/>
-              </svg>
+              <Icon name="bell" size={18} />
             </div>
             <div className="action__body">
               <div className="action__title">
@@ -421,9 +402,7 @@ export default function SubscriptionDetailPage() {
               <div className="action__sub" style={{ color: "var(--text-2)" }}>Убрать из списка подписок</div>
             </div>
             <div className="action__chev">
-              <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M1 1l5 5-5 5"/>
-              </svg>
+              <Icon name="chevron-right" size={16} strokeWidth={1.75} />
             </div>
           </button>
         </li>
@@ -442,9 +421,7 @@ export default function SubscriptionDetailPage() {
               <div className="action__sub" style={{ color: "var(--text-2)" }}>Не показывать в списке</div>
             </div>
             <div className="action__chev">
-              <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M1 1l5 5-5 5"/>
-              </svg>
+              <Icon name="chevron-right" size={16} strokeWidth={1.75} />
             </div>
           </button>
         </li>
