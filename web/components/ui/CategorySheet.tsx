@@ -51,10 +51,9 @@ export function CategorySheet({ value, onSelect, onClose }: {
       <div {...dragHandlers} className="sheet category-sheet" role="dialog" aria-modal="true" aria-labelledby="category-sheet-title">
         <div className="sheet__grabber" />
         <div className="sheet__header">
+          <button type="button" className="sheet__cancel" onClick={onClose}>Отменить</button>
           <div className="sheet__title" id="category-sheet-title">Категория</div>
-          <button type="button" className="sheet__close" onClick={onClose} aria-label="Закрыть">
-            <Icon name="x" size={16} />
-          </button>
+          <span aria-hidden="true" />
         </div>
         <ul className="category-sheet__list" role="listbox" aria-labelledby="category-sheet-title">
           {CATEGORY_OPTIONS.map((option) => {

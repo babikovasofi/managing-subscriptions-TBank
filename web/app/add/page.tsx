@@ -105,10 +105,9 @@ export default function AddPage() {
       <div className="sheet" {...dragHandlers}>
         <div className="sheet__grabber" />
         <div className="sheet__header">
-          <div className="sheet__title">Добавить подписку</div>
-          <button className="sheet__close" onClick={() => router.push("/")} aria-label="Закрыть">
-            <Icon name="x" size={16} />
-          </button>
+          <button type="button" className="sheet__cancel" onClick={() => router.push("/")}>Отменить</button>
+          <div className="sheet__title">Новая подписка</div>
+          <span aria-hidden="true" />
         </div>
 
         <div className="sheet__body">
