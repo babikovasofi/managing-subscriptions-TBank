@@ -1755,3 +1755,34 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
 /* Sheets are dragged down to dismiss; only their lists scroll natively. */
 .sheet { touch-action: none; }
 .sheet__body, .category-sheet__list { touch-action: pan-y; }
+
+/* ---- Laptop / projector: show the app inside a phone frame ----
+   body becomes the device; transform makes it the containing block for the
+   fixed tab bar and sheets, and each .screen scrolls inside it. */
+@media (min-width: 768px) {
+  html {
+    height: 100%;
+    overflow: hidden; /* keep body's overflow on body so the rounded corners clip */
+    background: var(--surface-3);
+  }
+  body {
+    position: relative;
+    width: 393px;
+    height: min(852px, calc(100vh - 48px));
+    min-height: 0;
+    margin: max(24px, calc((100vh - 852px) / 2)) auto 0;
+    border-radius: 44px;
+    overflow: hidden;
+    transform: translateZ(0);
+    box-shadow: var(--tb-shadow-popup), 0 0 0 10px #1B1B1B, 0 24px 80px rgba(0, 0, 0, .35);
+  }
+  .screen {
+    height: 100%;
+    min-height: 0 !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .screen::-webkit-scrollbar { display: none; }
+  .sheet { max-height: calc(100% - 56px); }
+}
