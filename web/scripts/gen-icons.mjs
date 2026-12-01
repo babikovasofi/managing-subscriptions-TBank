@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 const [src, out] = process.argv.slice(2);
-const names = ["credit-card","chart-column","bell","plus","film","music","cloud","graduation-cap","gamepad-2","utensils","briefcase","book-open","circle-ellipsis","moon","sun","star","chevron-left","chevron-right","pencil","arrow-up","arrow-right","clock","calendar","x","sparkles","repeat","check"];
+const names = ["credit-card","chart-column","bell","plus","film","music","cloud","graduation-cap","gamepad-2","utensils","briefcase","book-open","circle-ellipsis","moon","sun","star","chevron-left","chevron-right","pencil","arrow-up","arrow-right","clock","calendar","x","sparkles","repeat","check","eye-off","ban"];
 const all = [];
 for (const n of names) for (const v of [""]) {
   const f = path.join(src, n + v + ".svg");

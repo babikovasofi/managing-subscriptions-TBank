@@ -68,6 +68,28 @@ export default function SubscriptionDetailPage() {
     }
   };
 
+  const confirmNotSubscription = () => {
+    void confirm({
+      title: "Это не подписка?",
+      text: "Уберём платёж из списка и из суммы за месяц.",
+      confirmLabel: "Убрать из подписок",
+      destructive: true,
+    }).then((ok) => {
+      if (ok) handleAction("mark_false_positive").then(() => router.push("/")).catch(() => {});
+    });
+  };
+
+  const confirmHide = () => {
+    void confirm({
+      title: "Скрыть подписку?",
+      text: "Она пропадёт из списка и суммы за месяц. Списания у сервиса при этом не отменяются.",
+      confirmLabel: "Скрыть",
+      destructive: true,
+    }).then((ok) => {
+      if (ok) handleAction("hide").then(() => router.push("/")).catch(() => {});
+    });
+  };
+
   if (error && sub === undefined) {
     return <div className="screen screen--push"><div className="card" role="alert">{error} <button className="btn btn--ghost" onClick={fetchSub}>Повторить</button></div></div>;
   }
@@ -178,40 +200,51 @@ export default function SubscriptionDetailPage() {
       {error && <div className="card" role="alert">{error}</div>}
       {editing ? <EditSubscription ref={editRef} sub={sub} onClose={closeEdit} onSaved={(updated) => { setSub(updated); closeEdit(); }} /> : <>
 
-      {/* Detail hero */}
-      <div className="detail-hero">
-        <div className="detail-hero__head">
-          <CategoryIcon category={sub.category} size="lg" />
-          <div className="detail-hero__meta">
-            <div className="detail-hero__name">{sub.merchant_name}</div>
-            <div className="detail-hero__sub">{categoryLabel[sub.category] ?? "Другое"}</div>
-          </div>
+      {/* Detail hero — centered, like an operation card in the bank app */}
+      <section className="detail-hero">
+        <CategoryIcon category={sub.category} size="lg" />
+        <h1 className="detail-hero__name">{sub.merchant_name}</h1>
+        <span className="detail-hero__chip">
+          <CategoryIcon category={sub.category} size="sm" className="detail-hero__chip-icon" />
+          {categoryLabel[sub.category] ?? "Другое"}
+        </span>
+        <div className="detail-hero__price">
+          {formatRub(sub.amount)}
+          <span className="detail-hero__price-suffix">{periodLabel}</span>
         </div>
-        <div className="detail-hero__price-row">
-          <div className="detail-hero__price">
-            {formatRub(sub.amount)}
-            <span className="detail-hero__price-suffix">{periodLabel}</span>
-          </div>
-          {sub.status === "price_increased" && (
-            <span className="badge badge--price badge--lg">
-              <Icon name="arrow-up" size={12} strokeWidth={2.5} />
-              Цена выросла
-            </span>
-          )}
-          {isCurrentTrial(sub.status, sub.next_payment_date, simulationToday) && (
-            <span className="badge badge--trial badge--lg">
-              Пробный период
-            </span>
-          )}
-          {sub.status === "possibly_unused" && (
-            <span className="badge badge--unused badge--lg">Возможно, не использовалась</span>
-          )}
-        </div>
-        <div className="detail-hero__sub">Сумма следующего списания{sub.is_edited ? " · исправлено вами" : ""}</div>
+        {sub.status === "price_increased" && (
+          <span className="badge badge--price badge--lg">
+            <Icon name="arrow-up" size={12} strokeWidth={2.5} />
+            Цена выросла
+          </span>
+        )}
+        {isCurrentTrial(sub.status, sub.next_payment_date, simulationToday) && (
+          <span className="badge badge--trial badge--lg">
+            Пробный период
+          </span>
+        )}
+        {sub.status === "possibly_unused" && (
+          <span className="badge badge--unused badge--lg">Возможно, не использовалась</span>
+        )}
         <div className="detail-hero__next">
           <Icon name="calendar" size={14} strokeWidth={1.75} />
-          Следующее списание <b>{nextDate}</b> — {daysLabel(daysLeft)}
+          <span>Следующее списание <b>{nextDate}</b> · {daysLabel(daysLeft)}{sub.is_edited ? " · исправлено вами" : ""}</span>
         </div>
+      </section>
+
+      <div className="quick-actions">
+        <button type="button" className="quick-action" onClick={() => setEditing(true)}>
+          <Icon name="pencil" size={24} />
+          Исправить
+        </button>
+        <button type="button" className="quick-action" onClick={confirmHide}>
+          <Icon name="eye-off" size={24} />
+          Скрыть
+        </button>
+        <button type="button" className="quick-action" onClick={confirmNotSubscription}>
+          <Icon name="ban" size={24} />
+          Не подписка
+        </button>
       </div>
 
       {/* "Что происходит" card */}
@@ -389,57 +422,6 @@ export default function SubscriptionDetailPage() {
                 <div className="toggle__thumb" />
               </div>
             </label>
-          </button>
-        </li>
-      </ul>
-
-      <ul className="actions">
-        <li>
-          <button
-            className="action action--destructive"
-            style={{ width: "100%", background: "none", border: "none", textAlign: "left" }}
-            onClick={() => {
-              void confirm({
-                title: "Это не подписка?",
-                text: "Уберём платёж из списка и из суммы за месяц.",
-                confirmLabel: "Убрать из подписок",
-                destructive: true,
-              }).then((ok) => {
-                if (ok) handleAction("mark_false_positive").then(() => router.push("/")).catch(() => {});
-              });
-            }}
-          >
-            <div className="action__body">
-              <div className="action__title">Это не подписка</div>
-              <div className="action__sub" style={{ color: "var(--text-2)" }}>Убрать из списка подписок</div>
-            </div>
-            <div className="action__chev">
-              <Icon name="chevron-right" size={16} strokeWidth={1.75} />
-            </div>
-          </button>
-        </li>
-        <li>
-          <button
-            className="action action--destructive"
-            style={{ width: "100%", background: "none", border: "none", textAlign: "left" }}
-            onClick={() => {
-              void confirm({
-                title: "Скрыть подписку?",
-                text: "Она пропадёт из списка и суммы за месяц. Списания у сервиса при этом не отменяются.",
-                confirmLabel: "Скрыть",
-                destructive: true,
-              }).then((ok) => {
-                if (ok) handleAction("hide").then(() => router.push("/")).catch(() => {});
-              });
-            }}
-          >
-            <div className="action__body">
-              <div className="action__title">Скрыть подписку</div>
-              <div className="action__sub" style={{ color: "var(--text-2)" }}>Не показывать в списке</div>
-            </div>
-            <div className="action__chev">
-              <Icon name="chevron-right" size={16} strokeWidth={1.75} />
-            </div>
           </button>
         </li>
       </ul>
