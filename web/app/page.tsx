@@ -49,7 +49,12 @@ export default function SubscriptionsPage() {
     const next = current === "light" ? "dark" : "light";
     html.setAttribute("data-theme", next);
     syncThemeColor(next);
-    try { localStorage.setItem("tb-theme", next); } catch {}
+    // Picking the device theme again drops the override, so the app follows the device.
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    try {
+      if (next === systemTheme) localStorage.removeItem("tb-theme");
+      else localStorage.setItem("tb-theme", next);
+    } catch {}
   }
 
   const visibleSubs = subscriptions

@@ -18,17 +18,31 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// Theme follows the device (prefers-color-scheme) unless the user picked one with the toggle.
 const THEME_SCRIPT = `
-try {
-  var t = localStorage.getItem('tb-theme') === 'light' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', t);
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'light' ? '${THEME_COLORS.light}' : '${THEME_COLORS.dark}');
-} catch(e) {}
+(function () {
+  var colors = { light: '${THEME_COLORS.light}', dark: '${THEME_COLORS.dark}' };
+  var media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+  function stored() {
+    try { var v = localStorage.getItem('tb-theme'); return v === 'light' || v === 'dark' ? v : null; } catch (e) { return null; }
+  }
+  function apply() {
+    var t = stored() || (media && !media.matches ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-theme', t);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', colors[t]);
+  }
+  apply();
+  if (media) {
+    var onChange = function () { if (!stored()) apply(); };
+    if (media.addEventListener) media.addEventListener('change', onChange); else if (media.addListener) media.addListener(onChange);
+  }
+})();
 `;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" data-theme="dark">
+    <html lang="ru" data-theme="dark" suppressHydrationWarning>
       <head>
         <meta name="theme-color" content={THEME_COLORS.dark} />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
