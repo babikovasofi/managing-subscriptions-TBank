@@ -1725,3 +1725,13 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
   }
   .btn:active, .icon-button:active { transform: none; }
 }
+
+/* ---- Skeletons (loading placeholders) --------------------- */
+.skeleton {
+  display: block;
+  background: var(--chip-bg-active); /* translucent: visible on page and on cards in both themes */
+  animation: skeletonPulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes skeletonPulse { from { opacity: 1; } to { opacity: .6; } }
+.skeleton-list__row { cursor: default; pointer-events: none; }
+.skeleton-list__text { display: grid; gap: 8px; }

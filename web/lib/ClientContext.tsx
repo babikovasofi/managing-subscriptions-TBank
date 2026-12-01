@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { getClients } from "@/lib/api";
+import { SkeletonHero, SkeletonList } from "@/components/ui/Skeleton";
 
 // Single fixed demo client — no switching needed.
 const CLIENT_ID = "scripted_04";
@@ -40,12 +41,18 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   if (!simulationToday) {
     return (
       <div className="screen">
-        <div className="card" style={{ marginTop: "16px" }} role={error ? "alert" : "status"}>
-          {error ? <>
+        {error ? (
+          <div className="card" style={{ marginTop: "16px" }} role="alert">
             Не удалось загрузить дату симуляции: {error}{" "}
             <button className="btn btn--ghost" onClick={() => setAttempt((n) => n + 1)}>Повторить</button>
-          </> : "Загрузка даты симуляции..."}
-        </div>
+          </div>
+        ) : (
+          <>
+            <div className="top-bar" aria-hidden="true" />
+            <SkeletonHero />
+            <SkeletonList rows={6} label="Загружаем приложение" />
+          </>
+        )}
       </div>
     );
   }

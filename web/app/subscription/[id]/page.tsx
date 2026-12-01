@@ -9,6 +9,7 @@ import { EditSubscription, type EditSubscriptionHandle } from "./EditSubscriptio
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { Icon } from "@/components/ui/Icon";
 import { useConfirm } from "@/components/ui/ConfirmSheet";
+import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import {
   formatRub,
   formatDateRu,
@@ -81,9 +82,13 @@ export default function SubscriptionDetailPage() {
           <div className="top-bar__center">Подписка</div>
           <div className="top-bar__spacer" />
         </header>
-        <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-2)" }}>
-          Загрузка...
+        <div className="card" role="status" aria-label="Загружаем подписку">
+          <Skeleton width={80} height={80} radius="50%" />
+          <Skeleton width="60%" height={24} style={{ margin: "16px 0 8px" }} />
+          <Skeleton width="40%" height={14} />
+          <Skeleton width={200} height={44} radius={10} style={{ marginTop: 20 }} />
         </div>
+        <SkeletonList rows={3} label="Загружаем историю" />
       </div>
     );
   }

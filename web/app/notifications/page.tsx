@@ -7,6 +7,7 @@ import type { Notification, NotificationType } from "@/lib/types";
 import { useClient } from "@/lib/ClientContext";
 import { daysUntil, notifGroupLabel } from "@/lib/utils";
 import { Icon } from "@/components/ui/Icon";
+import { SkeletonList } from "@/components/ui/Skeleton";
 
 const GROUP_ORDER = ["Сегодня", "Вчера", "Ранее"] as const;
 
@@ -100,9 +101,7 @@ export default function NotificationsPage() {
       </header>
 
       {loading ? (
-        <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-2)" }}>
-          Загрузка...
-        </div>
+        <SkeletonList rows={6} label="Загружаем уведомления" />
       ) : notifications.length === 0 ? (
         <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-2)", fontSize: "var(--tb-fs-body)" }}>
           Уведомлений нет

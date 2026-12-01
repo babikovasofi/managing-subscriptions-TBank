@@ -9,6 +9,7 @@ import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatRub, daysUntil, formatDateRu, daysLabel, isCurrentTrial } from "@/lib/utils";
 import { Icon } from "@/components/ui/Icon";
 import { syncThemeColor } from "@/lib/theme";
+import { Skeleton, SkeletonHero, SkeletonList } from "@/components/ui/Skeleton";
 
 export default function SubscriptionsPage() {
   const router = useRouter();
@@ -82,16 +83,9 @@ export default function SubscriptionsPage() {
       <div className="screen">
         <main className="app">
           {topBar}
-          <section className="hero">
-            <div className="hero__label">Подписки и сервисы</div>
-            <div className="hero__sum">
-              <span className="hero__sum-amount" style={{ color: "var(--text-3)" }}>—</span>
-              <span className="hero__sum-suffix">в месяц</span>
-            </div>
-            <div className="hero__meta">
-              <span style={{ color: "var(--text-3)" }}>Загрузка...</span>
-            </div>
-          </section>
+          <SkeletonHero />
+          <h2 className="section-title">Ближайшие списания</h2>
+          <SkeletonList rows={6} label="Загружаем подписки" />
         </main>
       </div>
     );
@@ -114,14 +108,15 @@ export default function SubscriptionsPage() {
         <section className="hero">
           <div className="hero__label">Подписки и сервисы</div>
           <div className="hero__sum">
-            <span className="hero__sum-amount">{totalMonthly === null ? "—" : formatRub(totalMonthly)}</span>
+            {totalMonthly === null && !totalError
+              ? <Skeleton width={220} height={44} radius={10} style={{ alignSelf: "center" }} />
+              : <span className="hero__sum-amount">{totalMonthly === null ? "—" : formatRub(totalMonthly)}</span>}
             <span className="hero__sum-suffix">в месяц</span>
           </div>
           <div className="hero__meta">
             <span>{activeCount} активных</span>
           </div>
           {totalError && <div role="alert">{totalError} <button className="btn btn--ghost" onClick={() => setRetry((n) => n + 1)}>Повторить</button></div>}
-          {totalMonthly === null && !totalError && <div role="status">Загрузка суммы...</div>}
         </section>
 
         {/* Insight card */}

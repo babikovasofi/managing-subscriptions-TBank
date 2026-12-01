@@ -12,6 +12,7 @@ import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatRub, isCurrentTrial, unroundedMonthlyAmount } from "@/lib/utils";
 import { Icon } from "@/components/ui/Icon";
+import { SkeletonHero, SkeletonList } from "@/components/ui/Skeleton";
 
 const CAT_COLORS: Record<SubscriptionCategory, string> = {
   streaming_video: "#FFDD2D",
@@ -63,9 +64,8 @@ export default function AnalyticsPage() {
           <div className="top-bar__center">Аналитика</div>
           <div className="top-bar__spacer" />
         </header>
-        <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-2)" }}>
-          Загрузка...
-        </div>
+        <SkeletonHero />
+        <SkeletonList rows={4} label="Загружаем аналитику" />
       </div>
     );
   }
