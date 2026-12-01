@@ -1680,3 +1680,6 @@ body.is-sheet-screen .screen { padding-bottom: env(safe-area-inset-bottom, 0); }
 .edit-sub__error { color: var(--tb-negative); margin: 8px 0; }
 .edit-sub__buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .edit-sub__buttons button:disabled { opacity: .55; cursor: not-allowed; }
+
+.field--invalid { border-bottom-color: var(--tb-negative); }
+.field__error { margin-top: 6px; font-size: var(--tb-fs-sm); color: var(--tb-negative); }

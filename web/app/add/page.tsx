@@ -8,6 +8,7 @@ import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatRub } from "@/lib/utils";
 import { Icon } from "@/components/ui/Icon";
+import { amountError, nameError } from "@/lib/validation";
 
 const ALL_CATEGORIES: { value: SubscriptionCategory; label: string }[] = [
   { value: "streaming_video", label: "Видеостриминг" },
@@ -21,8 +22,6 @@ const ALL_CATEGORIES: { value: SubscriptionCategory; label: string }[] = [
   { value: "other",           label: "Другое" },
 ];
 
-const NUMBER_PATTERN = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-
 export default function AddPage() {
   const router = useRouter();
   const { clientId } = useClient();
@@ -32,6 +31,7 @@ export default function AddPage() {
   const [category, setCategory] = useState<SubscriptionCategory>("streaming_video");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ name: string | null; amount: string | null }>({ name: null, amount: null });
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [bgTotal, setBgTotal] = useState<number | null>(null);
   const [bgCount, setBgCount] = useState<number | null>(null);
@@ -67,15 +67,10 @@ export default function AddPage() {
 
   const handleSubmit = async () => {
     if (submitting) return;
-    if (!name.trim()) {
-      setError("Введите название подписки");
-      return;
-    }
+    const errors = { name: nameError(name), amount: amountError(amount) };
+    setFieldErrors(errors);
+    if (errors.name || errors.amount) return;
     const amountNum = Number(amount);
-    if (!NUMBER_PATTERN.test(amount) || !Number.isFinite(amountNum) || amountNum <= 0) {
-      setError("Введите корректную сумму");
-      return;
-    }
     setError(null);
     setSubmitting(true);
     try {
@@ -125,32 +120,38 @@ export default function AddPage() {
 
         <div className="sheet__body">
           {/* Name field */}
-          <div className={`field${name ? " field--filled" : ""}`}>
+          <div className={`field${name ? " field--filled" : ""}${fieldErrors.name ? " field--invalid" : ""}`}>
             <input
               className="field__input"
               type="text"
               placeholder=" "
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); setFieldErrors((f) => ({ ...f, name: null })); }}
               id="add-name"
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? "add-name-error" : undefined}
             />
             <label className="field__label" htmlFor="add-name">Название сервиса</label>
+            {fieldErrors.name && <div className="field__error" id="add-name-error" role="alert">{fieldErrors.name}</div>}
           </div>
 
           {/* Amount field */}
-          <div className={`field${amount ? " field--filled" : ""}`}>
+          <div className={`field${amount ? " field--filled" : ""}${fieldErrors.amount ? " field--invalid" : ""}`}>
             <input
               className="field__input"
               type="text"
               inputMode="decimal"
               placeholder=" "
               value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/,/g, "."))}
+              onChange={(e) => { setAmount(e.target.value.replace(/,/g, ".")); setFieldErrors((f) => ({ ...f, amount: null })); }}
               id="add-amount"
               style={{ paddingRight: "24px" }}
+              aria-invalid={Boolean(fieldErrors.amount)}
+              aria-describedby={fieldErrors.amount ? "add-amount-error" : undefined}
             />
             <label className="field__label" htmlFor="add-amount">Сумма</label>
             <span className="field__suffix">₽</span>
+            {fieldErrors.amount && <div className="field__error" id="add-amount-error" role="alert">{fieldErrors.amount}</div>}
           </div>
 
           {/* Period segmented control */}

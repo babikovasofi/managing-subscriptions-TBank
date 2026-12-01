@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from "react";
 import { resetSubscriptionOverride, saveSubscriptionOverride } from "@/lib/api";
 import type { SubscriptionCategory, SubscriptionResponse } from "@/lib/types";
+import { amountError } from "@/lib/validation";
 
 const CATEGORIES: { value: SubscriptionCategory; label: string }[] = [
   { value: "streaming_video", label: "Видеостриминг" },
@@ -155,8 +156,9 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!validAmount) {
-      setError("Введите положительную сумму");
+    const amountProblem = amountError(amount);
+    if (amountProblem) {
+      setError(amountProblem);
       return;
     }
     if (!validPeriod) {
