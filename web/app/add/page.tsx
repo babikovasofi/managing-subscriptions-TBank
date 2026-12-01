@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addManualSubscription, getAnalytics, getSubscriptions } from "@/lib/api";
 import type { SubscriptionCategory, ManualSubscriptionRequest } from "@/lib/types";
@@ -8,19 +8,8 @@ import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatRub } from "@/lib/utils";
 import { Icon } from "@/components/ui/Icon";
+import { CategorySheet, categoryLabel as labelFor } from "@/components/ui/CategorySheet";
 import { amountError, nameError } from "@/lib/validation";
-
-const ALL_CATEGORIES: { value: SubscriptionCategory; label: string }[] = [
-  { value: "streaming_video", label: "Видеостриминг" },
-  { value: "streaming_music", label: "Музыка" },
-  { value: "cloud_storage",   label: "Облако" },
-  { value: "education",       label: "Образование" },
-  { value: "gaming",          label: "Игры" },
-  { value: "food_delivery",   label: "Доставка" },
-  { value: "productivity",    label: "Продуктивность" },
-  { value: "reading",         label: "Чтение" },
-  { value: "other",           label: "Другое" },
-];
 
 export default function AddPage() {
   const router = useRouter();
@@ -63,7 +52,8 @@ export default function AddPage() {
     return () => { active = false; };
   }, [clientId]);
 
-  const categoryLabel = ALL_CATEGORIES.find((c) => c.value === category)?.label ?? "Другое";
+  const categoryLabel = labelFor(category);
+  const closeCategoryPicker = useCallback(() => setShowCategoryPicker(false), []);
 
   const handleSubmit = async () => {
     if (submitting) return;
@@ -179,7 +169,7 @@ export default function AddPage() {
           <button
             className="field--picker"
             style={{ width: "100%", border: "none", background: "none", textAlign: "left" }}
-            onClick={() => setShowCategoryPicker((v) => !v)}
+            onClick={() => setShowCategoryPicker(true)}
             type="button"
           >
             <CategoryIcon category={category} size="sm" />
@@ -192,43 +182,12 @@ export default function AddPage() {
             </span>
           </button>
 
-          {/* Category picker expanded */}
           {showCategoryPicker && (
-            <div style={{
-              background: "var(--surface-2)",
-              borderRadius: "var(--tb-radius-lg)",
-              overflow: "hidden",
-              marginTop: "4px",
-            }}>
-              {ALL_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.value}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    width: "100%",
-                    padding: "12px 16px",
-                    background: cat.value === category ? "var(--surface-3)" : "transparent",
-                    border: "none",
-                    textAlign: "left",
-                    cursor: "pointer",
-                    fontSize: "var(--tb-fs-bodyL)",
-                    color: "var(--text-1)",
-                    fontWeight: cat.value === category ? "700" : "500",
-                    fontFamily: "inherit",
-                  }}
-                  onClick={() => {
-                    setCategory(cat.value);
-                    setShowCategoryPicker(false);
-                  }}
-                  type="button"
-                >
-                  <CategoryIcon category={cat.value} size="sm" />
-                  <span>{cat.label}</span>
-                </button>
-              ))}
-            </div>
+            <CategorySheet
+              value={category}
+              onSelect={(value) => { setCategory(value); setShowCategoryPicker(false); }}
+              onClose={closeCategoryPicker}
+            />
           )}
 
           {/* Error message */}

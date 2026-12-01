@@ -1,22 +1,13 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from "react";
 import { resetSubscriptionOverride, saveSubscriptionOverride } from "@/lib/api";
 import type { SubscriptionCategory, SubscriptionResponse } from "@/lib/types";
 import { amountError } from "@/lib/validation";
 import { useConfirm } from "@/components/ui/ConfirmSheet";
-
-const CATEGORIES: { value: SubscriptionCategory; label: string }[] = [
-  { value: "streaming_video", label: "Видеостриминг" },
-  { value: "streaming_music", label: "Музыкальный стриминг" },
-  { value: "cloud_storage", label: "Облачное хранилище" },
-  { value: "education", label: "Образование" },
-  { value: "gaming", label: "Игры" },
-  { value: "food_delivery", label: "Доставка еды" },
-  { value: "productivity", label: "Продуктивность" },
-  { value: "reading", label: "Чтение" },
-  { value: "other", label: "Другое" },
-];
+import { CategorySheet, categoryLabel } from "@/components/ui/CategorySheet";
+import { CategoryIcon } from "@/components/ui/CategoryIcon";
+import { Icon } from "@/components/ui/Icon";
 
 // Match complete HTML number input values, but keep incomplete text intact.
 const NUMBER_PATTERN = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
@@ -34,6 +25,7 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
   const [period, setPeriod] = useState(String(sub.period_days));
   const [date, setDate] = useState(sub.next_payment_date);
   const [category, setCategory] = useState(sub.category);
+  const [pickingCategory, setPickingCategory] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
@@ -158,6 +150,8 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
     });
   }
 
+  const closeCategoryPicker = useCallback(() => setPickingCategory(false), []);
+
   useImperativeHandle(ref, () => ({ requestClose }));
 
   async function run(operation: () => Promise<SubscriptionResponse>) {
@@ -208,10 +202,19 @@ export const EditSubscription = forwardRef<EditSubscriptionHandle, {
         <input id="edit-period" type="text" inputMode="numeric" value={period} onChange={(e) => setPeriod(e.target.value)} disabled={busy} />
         <label htmlFor="edit-date">Дата следующего списания</label>
         <input id="edit-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={busy} />
-        <label htmlFor="edit-category">Категория</label>
-        <select id="edit-category" value={category} onChange={(e) => setCategory(e.target.value as SubscriptionCategory)} disabled={busy}>
-          {CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-        </select>
+        <span className="edit-sub__label" id="edit-category-label">Категория</span>
+        <button type="button" className="field--picker" aria-labelledby="edit-category-label" aria-haspopup="dialog" onClick={() => setPickingCategory(true)} disabled={busy}>
+          <CategoryIcon category={category} size="sm" />
+          <span className="field__col field__value">{categoryLabel(category)}</span>
+          <Icon name="chevron-right" size={16} className="field__chev" />
+        </button>
+        {pickingCategory && (
+          <CategorySheet
+            value={category}
+            onSelect={(value: SubscriptionCategory) => { setCategory(value); setPickingCategory(false); }}
+            onClose={closeCategoryPicker}
+          />
+        )}
         {error && <p className="edit-sub__error" role="alert">{error}</p>}
         <div className="edit-sub__buttons">
           <button type="submit" className="btn btn--md btn--primary" disabled={busy}>{busy ? "Сохранение..." : "Сохранить"}</button>

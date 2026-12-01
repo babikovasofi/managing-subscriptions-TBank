@@ -1670,7 +1670,7 @@ body.is-sheet-screen .screen { padding-bottom: env(safe-area-inset-bottom, 0); }
 .edit-sub { margin-top: 8px; }
 .edit-sub__note { color: var(--text-2); font-size: var(--tb-fs-sm); margin: 8px 0 16px; }
 .edit-sub form { display: grid; gap: 8px; }
-.edit-sub label { color: var(--text-2); font-size: var(--tb-fs-sm); margin-top: 8px; }
+.edit-sub label, .edit-sub__label { color: var(--text-2); font-size: var(--tb-fs-sm); margin-top: 8px; }
 .edit-sub input, .edit-sub select {
   width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px;
   border: 1px solid transparent; border-radius: var(--tb-radius-md);
@@ -1735,3 +1735,27 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
 @keyframes skeletonPulse { from { opacity: 1; } to { opacity: .6; } }
 .skeleton-list__row { cursor: default; pointer-events: none; }
 .skeleton-list__text { display: grid; gap: 8px; }
+
+/* ---- Category picker sheet -------------------------------- */
+.category-sheet__list {
+  list-style: none;
+  overflow-y: auto;
+  padding: 0 0 max(12px, env(safe-area-inset-bottom));
+}
+.category-sheet__row {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.category-sheet__list li + li .row::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 64px; right: 16px;
+  border-top: 1px solid var(--divider);
+}
+.category-sheet__check { color: var(--tb-yellow); flex: 0 0 auto; }
+[data-theme="light"] .category-sheet__check { color: var(--text-1); }
+.edit-sub .field--picker { width: 100%; border: 0; background: var(--surface-2); border-radius: var(--tb-radius-md); padding: 10px 12px; text-align: left; color: inherit; font: inherit; }
