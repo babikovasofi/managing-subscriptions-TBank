@@ -8,6 +8,7 @@ import { useClient } from "@/lib/ClientContext";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { formatRub, daysUntil, formatDateRu, daysLabel, isCurrentTrial } from "@/lib/utils";
 import { Icon } from "@/components/ui/Icon";
+import { syncThemeColor } from "@/lib/theme";
 
 export default function SubscriptionsPage() {
   const router = useRouter();
@@ -45,7 +46,8 @@ export default function SubscriptionsPage() {
     const current = html.getAttribute("data-theme");
     const next = current === "light" ? "dark" : "light";
     html.setAttribute("data-theme", next);
-    localStorage.setItem("tb-theme", next);
+    syncThemeColor(next);
+    try { localStorage.setItem("tb-theme", next); } catch {}
   }
 
   const visibleSubs = subscriptions
