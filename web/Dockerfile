@@ -21,5 +21,7 @@ ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+# standalone output does not include public/ (fonts, PWA icons)
+COPY --from=builder /app/public ./public
 EXPOSE 3000
 CMD ["node", "server.js"]
