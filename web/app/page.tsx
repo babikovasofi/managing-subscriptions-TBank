@@ -171,16 +171,13 @@ export default function SubscriptionsPage() {
                     <div className="sub__name">{sub.merchant_name}</div>
                     <div className="sub__meta">
                       {sub.status === "active" && <span className="sub__active-dot" />}
-                      {sub.status === "possibly_unused" ? (
-                        <span>Следующее {formatDateRu(sub.next_payment_date)}</span>
-                      ) : (
-                        <>
-                          <span>{formatDateRu(sub.next_payment_date)}</span>
-                          <span className="sub__meta-sep" />
-                          <span>{daysLabel(daysUntil(sub.next_payment_date, simulationToday))}</span>
-                        </>
-                      )}
+                      <span>{formatDateRu(sub.next_payment_date)}</span>
+                      <span className="sub__meta-sep" />
+                      <span>{daysLabel(daysUntil(sub.next_payment_date, simulationToday))}</span>
                     </div>
+                    {sub.status === "possibly_unused" && sub.category === "gaming" && (
+                      <span className="badge badge--unused sub__badge">Возможно, не используется</span>
+                    )}
                   </div>
                   <div className="sub__right">
                     <span className="sub__price">{formatRub(sub.amount)}</span>
@@ -195,9 +192,6 @@ export default function SubscriptionsPage() {
                         <Icon name="clock" size={10} strokeWidth={2.5} />
                         Пробный
                       </span>
-                    )}
-                    {sub.status === "possibly_unused" && sub.category === "gaming" && (
-                      <span className="badge badge--unused">Возможно, не используется</span>
                     )}
                   </div>
                 </button>

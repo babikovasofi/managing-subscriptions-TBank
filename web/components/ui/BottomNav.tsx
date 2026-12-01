@@ -23,7 +23,8 @@ export function BottomNav() {
   return (
     <nav className="tabbar">
       {TABS.map(({ href, label, icon }) => {
-        const active = pathname === href;
+        // Detail screens belong to the subscriptions section, as in native tab apps.
+        const active = pathname === href || (href === "/" && pathname.startsWith("/subscription/"));
         const tabClass = `tab${active ? " tab--active" : ""}`;
         return (
           <Link key={href} href={href} className={tabClass}>

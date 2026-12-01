@@ -1750,3 +1750,4 @@ button, a, .row, .sub, .tab, .notif, .rank, .action {
 .category-sheet__check { color: var(--tb-yellow); flex: 0 0 auto; }
 [data-theme="light"] .category-sheet__check { color: var(--text-1); }
 .edit-sub .field--picker { width: 100%; border: 0; background: var(--surface-2); border-radius: var(--tb-radius-md); padding: 10px 12px; text-align: left; color: inherit; font: inherit; }
+.sub__badge { margin-top: 6px; }
